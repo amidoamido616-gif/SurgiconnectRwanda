@@ -3,11 +3,11 @@
 ```mermaid
 erDiagram
     User {
-        BigAutoField id
+        BigAutoField id PK
         CharField password
         DateTimeField last_login
         BooleanField is_superuser
-        CharField username
+        CharField username UK
         CharField first_name
         CharField last_name
         CharField email
@@ -15,21 +15,34 @@ erDiagram
         BooleanField is_active
         DateTimeField date_joined
         CharField role
-        ForeignKey hospital
+        ForeignKey hospital_id FK
         CharField language
-        CharField totp_secret
+        TextField totp_secret
+        CharField state
+        PositiveIntegerField session_version
+        TextField enrollment
+        UUIDField patient_code UK
+        CharField contact_verified
+        JSONField alerts
+        TextField avatar
+        CharField license_number
+        DateField license_until
+        CharField license_reference
+        CharField affiliation_reference
+        UUIDField challenge UK
+        CharField otp_digest
+        DateTimeField otp_until
+        PositiveSmallIntegerField otp_attempts
         BigIntegerField totp_last_step
-        ManyToManyField groups
-        ManyToManyField user_permissions
     }
     Hospital |o--o{ User : hospital
     Group }o--o{ User : groups
     Permission }o--o{ User : user_permissions
     NationalRelease {
-        BigAutoField id
+        BigAutoField id PK
         DateTimeField created_at
         DateTimeField updated_at
-        CharField approval_reference
+        CharField approval_reference UK
         DateTimeField published_at
         PositiveIntegerField hospitals
         PositiveIntegerField completed
@@ -39,10 +52,10 @@ erDiagram
         PositiveIntegerField referrals
     }
     FacilityRelease {
-        BigAutoField id
+        BigAutoField id PK
         DateTimeField created_at
         DateTimeField updated_at
-        OneToOneField hospital
+        OneToOneField hospital_id UK, FK
         CharField approval_reference
         DateTimeField published_at
         DateTimeField expires_at
@@ -59,81 +72,78 @@ erDiagram
         JSONField accessibility
         FloatField latitude
         FloatField longitude
-        ManyToManyField verified_services
     }
     Hospital ||--o| FacilityRelease : hospital
     Specialty }o--o{ FacilityRelease : verified_services
     Hospital {
-        BigAutoField id
+        BigAutoField id PK
         DateTimeField created_at
         DateTimeField updated_at
-        CharField name
+        CharField name UK
         CharField province
         CharField district
         CharField description
         BooleanField public
         BooleanField active
-        ManyToManyField specialties
     }
     Specialty }o--o{ Hospital : specialties
     Specialty {
-        BigAutoField id
+        BigAutoField id PK
         DateTimeField created_at
         DateTimeField updated_at
-        CharField name
+        CharField name UK
         CharField description
         BooleanField public
     }
     Department {
-        BigAutoField id
+        BigAutoField id PK
         DateTimeField created_at
         DateTimeField updated_at
-        ForeignKey hospital
+        ForeignKey hospital_id FK
         CharField name
     }
     Hospital ||--o{ Department : hospital
     Equipment {
-        BigAutoField id
+        BigAutoField id PK
         DateTimeField created_at
         DateTimeField updated_at
-        CharField name
+        CharField name UK
     }
     Procedure {
-        BigAutoField id
+        BigAutoField id PK
         DateTimeField created_at
         DateTimeField updated_at
-        ForeignKey specialty
-        CharField name
+        ForeignKey specialty_id FK
+        CharField name UK
         BooleanField needs_icu
-        ManyToManyField equipment
     }
     Specialty ||--o{ Procedure : specialty
     Equipment }o--o{ Procedure : equipment
     Doctor {
-        BigAutoField id
+        BigAutoField id PK
         DateTimeField created_at
         DateTimeField updated_at
-        OneToOneField user
-        ForeignKey specialty
+        OneToOneField user_id UK, FK
+        ForeignKey specialty_id FK
         BooleanField available
     }
     User ||--o| Doctor : user
     Specialty ||--o{ Doctor : specialty
     Room {
-        BigAutoField id
+        BigAutoField id PK
         DateTimeField created_at
         DateTimeField updated_at
-        ForeignKey hospital
+        ForeignKey hospital_id FK
         CharField name
         BooleanField available
     }
     Hospital ||--o{ Room : hospital
     Resource {
-        BigAutoField id
+        BigAutoField id PK
         DateTimeField created_at
         DateTimeField updated_at
-        ForeignKey hospital
-        ForeignKey equipment
+        ForeignKey hospital_id FK
+        ForeignKey equipment_id FK
         CharField kind
         PositiveIntegerField quantity
         BooleanField maintenance
@@ -141,32 +151,32 @@ erDiagram
     Hospital ||--o{ Resource : hospital
     Equipment |o--o{ Resource : equipment
     Patient {
-        BigAutoField id
+        BigAutoField id PK
         DateTimeField created_at
         DateTimeField updated_at
-        OneToOneField user
-        CharField identification_number
+        OneToOneField user_id UK, FK
+        CharField identification_number UK
         CharField full_name
         DateField date_of_birth
         CharField gender
         CharField phone
         CharField district
-        ForeignKey hospital
-        ForeignKey assigned_doctor
+        ForeignKey hospital_id FK
+        ForeignKey assigned_doctor_id FK
     }
     User |o--o| Patient : user
     Hospital ||--o{ Patient : hospital
     Doctor |o--o{ Patient : assigned_doctor
     Waiting {
-        BigAutoField id
+        BigAutoField id PK
         DateTimeField created_at
         DateTimeField updated_at
-        UUIDField reference
-        ForeignKey patient
-        ForeignKey procedure
-        ForeignKey hospital
+        UUIDField reference UK
+        ForeignKey patient_id FK
+        ForeignKey procedure_id FK
+        ForeignKey hospital_id FK
         PositiveSmallIntegerField priority
-        ForeignKey priority_approved_by
+        ForeignKey priority_approved_by_id FK
         CharField status
         BooleanField ready
     }
@@ -175,38 +185,37 @@ erDiagram
     Hospital ||--o{ Waiting : hospital
     User ||--o{ Waiting : priority_approved_by
     PriorityHistory {
-        BigAutoField id
+        BigAutoField id PK
         DateTimeField created_at
         DateTimeField updated_at
-        ForeignKey waiting
+        ForeignKey waiting_id FK
         PositiveSmallIntegerField priority
-        ForeignKey clinician
+        ForeignKey clinician_id FK
         CharField reason
     }
     Waiting ||--o{ PriorityHistory : waiting
     User ||--o{ PriorityHistory : clinician
     Campaign {
-        BigAutoField id
+        BigAutoField id PK
         DateTimeField created_at
         DateTimeField updated_at
         CharField name
-        ForeignKey specialty
+        ForeignKey specialty_id FK
         DateField starts
         DateField ends
         PositiveIntegerField capacity
-        ManyToManyField hospitals
     }
     Specialty ||--o{ Campaign : specialty
     Hospital }o--o{ Campaign : hospitals
     Appointment {
-        BigAutoField id
+        BigAutoField id PK
         DateTimeField created_at
         DateTimeField updated_at
-        ForeignKey waiting
-        ForeignKey hospital
-        ForeignKey room
-        ForeignKey surgeon
-        ForeignKey campaign
+        ForeignKey waiting_id FK
+        ForeignKey hospital_id FK
+        ForeignKey room_id FK
+        ForeignKey surgeon_id FK
+        ForeignKey campaign_id FK
         DateTimeField start
         DateTimeField end
         CharField status
@@ -219,48 +228,48 @@ erDiagram
     Doctor ||--o{ Appointment : surgeon
     Campaign |o--o{ Appointment : campaign
     Cancellation {
-        BigAutoField id
+        BigAutoField id PK
         DateTimeField created_at
         DateTimeField updated_at
-        OneToOneField appointment
+        OneToOneField appointment_id UK, FK
         CharField reason
-        ForeignKey actor
+        ForeignKey actor_id FK
     }
     Appointment ||--o| Cancellation : appointment
     User ||--o{ Cancellation : actor
     Slot {
-        BigAutoField id
+        BigAutoField id PK
         DateTimeField created_at
         DateTimeField updated_at
-        OneToOneField cancellation
-        OneToOneField appointment
+        OneToOneField cancellation_id UK, FK
+        OneToOneField appointment_id UK, FK
         BooleanField open
     }
     Cancellation ||--o| Slot : cancellation
     Appointment |o--o| Slot : appointment
     Replacement {
-        BigAutoField id
+        BigAutoField id PK
         DateTimeField created_at
         DateTimeField updated_at
         DateTimeField expires_at
-        ForeignKey slot
-        ForeignKey waiting
+        ForeignKey slot_id FK
+        ForeignKey waiting_id FK
         CharField status
-        ForeignKey clinician
+        ForeignKey clinician_id FK
     }
     Slot ||--o{ Replacement : slot
     Waiting ||--o{ Replacement : waiting
     User |o--o{ Replacement : clinician
     Referral {
-        BigAutoField id
+        BigAutoField id PK
         DateTimeField created_at
         DateTimeField updated_at
-        ForeignKey waiting
-        ForeignKey source
-        ForeignKey destination
+        ForeignKey waiting_id FK
+        ForeignKey source_id FK
+        ForeignKey destination_id FK
         CharField status
-        ForeignKey requester
-        ForeignKey clinician
+        ForeignKey requester_id FK
+        ForeignKey clinician_id FK
     }
     Waiting ||--o{ Referral : waiting
     Hospital ||--o{ Referral : source
@@ -268,20 +277,20 @@ erDiagram
     User ||--o{ Referral : requester
     User |o--o{ Referral : clinician
     Notification {
-        BigAutoField id
+        BigAutoField id PK
         DateTimeField created_at
         DateTimeField updated_at
-        ForeignKey recipient
+        ForeignKey recipient_id FK
         CharField event
         BooleanField read
     }
     User ||--o{ Notification : recipient
     AppointmentHistory {
-        BigAutoField id
+        BigAutoField id PK
         DateTimeField created_at
         DateTimeField updated_at
-        ForeignKey appointment
-        ForeignKey actor
+        ForeignKey appointment_id FK
+        ForeignKey actor_id FK
         CharField status
         DateTimeField start
         DateTimeField end
@@ -289,60 +298,117 @@ erDiagram
     Appointment ||--o{ AppointmentHistory : appointment
     User ||--o{ AppointmentHistory : actor
     Audit {
-        BigAutoField id
+        BigAutoField id PK
         DateTimeField created_at
         DateTimeField updated_at
-        ForeignKey actor
+        ForeignKey actor_id FK
         CharField event
         CharField target
     }
     User |o--o{ Audit : actor
     RegistryEntry {
-        BigAutoField id
+        BigAutoField id PK
         DateTimeField created_at
         DateTimeField updated_at
         CharField source
         CharField name
-        CharField normalized_name
+        TextField application
+        CharField normalized_name UK
         CharField category
         CharField province
         CharField district
         CharField sector
         CharField cell
-        CharField code
-        OneToOneField hospital
-        ForeignKey reviewer
+        CharField code UK
+        OneToOneField hospital_id UK, FK
+        ForeignKey reviewer_id FK
         DateTimeField reviewed_at
         CharField status
     }
     Hospital |o--o| RegistryEntry : hospital
     User |o--o{ RegistryEntry : reviewer
     SupportTicket {
-        BigAutoField id
+        BigAutoField id PK
         DateTimeField created_at
         DateTimeField updated_at
-        UUIDField reference
+        UUIDField reference UK
         CharField topic
         CharField email
         CharField message
         CharField status
     }
     AssessmentReferral {
-        BigAutoField id
+        BigAutoField id PK
         DateTimeField created_at
         DateTimeField updated_at
-        UUIDField reference
-        ForeignKey source
-        ForeignKey destination
-        ForeignKey requester
+        UUIDField reference UK
+        ForeignKey source_id FK
+        ForeignKey destination_id FK
+        ForeignKey requester_id FK
         CharField patient_reference
         CharField assessment
         CharField response
         CharField status
-        ForeignKey clinician
+        ForeignKey clinician_id FK
     }
     Hospital ||--o{ AssessmentReferral : source
     Hospital ||--o{ AssessmentReferral : destination
     User ||--o{ AssessmentReferral : requester
     User |o--o{ AssessmentReferral : clinician
+    CareEvent {
+        BigAutoField id PK
+        DateTimeField created_at
+        DateTimeField updated_at
+        ForeignKey patient_id FK
+        ForeignKey waiting_id FK
+        ForeignKey hospital_id FK
+        ForeignKey actor_id FK
+        CharField kind
+        CharField stage
+        CharField status
+        TextField content
+        TextField attachment
+        DateTimeField due
+        BooleanField reminded
+        ForeignKey parent_id FK
+        PositiveSmallIntegerField rating
+    }
+    Patient ||--o{ CareEvent : patient
+    Waiting |o--o{ CareEvent : waiting
+    Hospital ||--o{ CareEvent : hospital
+    User ||--o{ CareEvent : actor
+    CareEvent |o--o{ CareEvent : parent
+    ProxyGrant {
+        BigAutoField id PK
+        DateTimeField created_at
+        DateTimeField updated_at
+        ForeignKey patient_id FK
+        ForeignKey caregiver_id FK
+        ForeignKey reviewer_id FK
+        DateField expires
+        TextField evidence
+        BooleanField revoked
+    }
+    Patient ||--o{ ProxyGrant : patient
+    User ||--o{ ProxyGrant : caregiver
+    User |o--o{ ProxyGrant : reviewer
+    IdentityPass {
+        BigAutoField id PK
+        DateTimeField created_at
+        DateTimeField updated_at
+        ForeignKey user_id FK
+        CharField digest UK
+        DateTimeField expires
+    }
+    User ||--o{ IdentityPass : user
+    Delivery {
+        BigAutoField id PK
+        DateTimeField created_at
+        DateTimeField updated_at
+        ForeignKey notification_id FK
+        CharField channel
+        BooleanField sent
+        PositiveSmallIntegerField attempts
+    }
+    Notification ||--o{ Delivery : notification
 ```

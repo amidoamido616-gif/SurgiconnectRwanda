@@ -1,3 +1,4 @@
+from . import contracts as docs
 import base64
 import hashlib
 import io
@@ -5,7 +6,6 @@ import secrets
 from datetime import timedelta
 from statistics import median
 from PIL import Image
-from django.conf import settings
 from django.db import transaction
 from django.db.models import Q
 from django.utils import timezone
@@ -82,11 +82,13 @@ def timeline(wait, proxy=False):
     if proxy:
         entries = entries.filter(kind__in=["progress","instruction","follow_up"])
     activity = []
-    for entry in entries:
+    for entry in entries.select_related("hospital").defer("attachment"):
         if entry.stage:
             events.append(dict(stage=entry.stage, at=entry.created_at, status=entry.status, hospital=entry.hospital.name))
+        if len(activity)>=100:
+            continue
         activity.append(dict(id=entry.pk, kind=entry.kind, at=entry.created_at, text=unseal(entry.content),
-                             due=entry.due, document=bool(entry.attachment), status=entry.status,
+                             due=entry.due, document=entry.kind=='document', status=entry.status,
                              sender=entry.actor_id == wait.patient.user_id and "Patient" or "Care team"))
     latest = {e["stage"]:e for e in sorted(events,key=lambda e:e["at"])}
     stages = [latest.get(name, {"stage":name, "status":"upcoming"}) for name in STAGES]
@@ -94,6 +96,13 @@ def timeline(wait, proxy=False):
     return dict(id=wait.pk, name=wait.procedure.name, hospital=wait.hospital.name, status=wait.status,
                 priority=wait.get_priority_display(), stages=stages, latest=current, activity=activity,
                 appointments=list(wait.appointment_set.filter(status__in=m.ACTIVE).order_by("start").values("start","status")))
+
+
+def latest_capacity(hospital):
+    # Display the oldest resource update so one recent edit cannot imply all data is current.
+    times = [qs.order_by("updated_at").values_list("updated_at",flat=True).first()
+             for qs in (hospital.resource_set.all(),hospital.room_set.all(),m.Doctor.objects.filter(user__hospital=hospital))]
+    return min(times) if all(times) else None
 
 
 def matches(wait):
@@ -113,7 +122,7 @@ def matches(wait):
         options.append(dict(**row, lat=release.latitude, lng=release.longitude, phone=release.phone,
             verified=release.published_at, services=[wait.procedure.specialty.name], district=hospital.district,
             insurance=release.insurance, covered=info.get("insurance") in release.insurance,
-            days=median(delays) if len(delays)>=5 else None))
+            capacity_checked=latest_capacity(hospital),days=median(delays) if len(delays)>=5 else None))
     return options
 
 
@@ -151,6 +160,8 @@ def support(actor):
                  status=e.status) for e in events.order_by("-pk")[:100]]
 
 
+@docs.extend_schema(methods=["GET"], responses={200:docs.fields("cases:array grants:array support:array stages:array activity:array detail token")})
+@docs.extend_schema(methods=["POST"], request=dict, responses={200:docs.fields("cases:array grants:array support:array stages:array activity:array detail token")})
 @api_view(["GET","POST"])
 @transaction.atomic
 def care(request):
@@ -177,7 +188,8 @@ def care(request):
                 return Response({"image":unseal(event.attachment)})
             if "matches" in params:
                 return Response(matches(wait))
-            flow.audit(actor,"timeline_view",wait) if params.get("open")=="1" else None
+            if params.get("open")=="1":
+                flow.audit(actor,"timeline_view",wait)
             return Response(timeline(wait))
         info = profile(actor)
         keys = ["gender","identification","birth","phone","village","insurance","emergency_name"]
@@ -273,13 +285,14 @@ def care(request):
                 ids.add(wait.patient.assigned_doctor.user_id)
             ids.update(wait.appointment_set.filter(status__in=m.ACTIVE).values_list("surgeon__user_id",flat=True))
             team=m.User.objects.filter(pk__in=ids,hospital=wait.hospital,is_active=True,role=R.DOCTOR)
-            flow.require(team.exists(),"No assigned care team. Contact the hospital.")
+            flow.require(any(eligible(member) for member in team),"No assigned care team. Contact the hospital.")
             for member in team:
                 flow.notify(member,op)
     flow.audit(actor,"care_"+op,item)
     return Response({"detail":"Saved successfully."})
 
 
+@docs.extend_schema(methods=["POST"], request=dict, responses={200:docs.MESSAGE})
 @api_view(["POST"])
 def preferences(request):
     actor=request.user

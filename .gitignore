@@ -5,3 +5,10 @@ __pycache__/
 *.sqlite3
 .env
 backups/
+
+.env.*
+!.env.example
+*.dump
+*.sqlite3-*
+*.pem
+*.key

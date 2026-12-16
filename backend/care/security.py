@@ -36,8 +36,13 @@ def eligible(user):
     return user.role in Role.values
 
 
+def surgical_provider(user):
+    from .enrollment import profile
+    return eligible(user) and user.role == Role.DOCTOR and profile(user).get("profession") != "doctor"
+
+
 def check_session(user, token):
-    if not eligible(user) or token.get("version") != user.session_version:
+    if not eligible(user) or token.get("version") != user.session_version or token.get("end",float("inf")) <= timezone.now().timestamp():
         raise AuthenticationFailed("This session has ended. Sign in again.")
 
 

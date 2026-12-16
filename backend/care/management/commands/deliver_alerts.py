@@ -1,3 +1,4 @@
+import time
 from django.conf import settings
 from django.core.mail import send_mail
 from django.core.management.base import BaseCommand
@@ -14,7 +15,19 @@ from care.security import eligible
 class Command(BaseCommand):
     help = "Deliver generic opted-in alerts and create due follow-up reminders."
 
+    def add_arguments(self, parser):
+        parser.add_argument("--watch", action="store_true")
+
     def handle(self, **options):
+        while True:
+            self.dispatch()
+            if not options.get("watch"):
+                return
+            time.sleep(30)
+
+    def dispatch(self):
+        m.IdentityPass.objects.filter(expires__lte=timezone.now()).delete()
+        m.User.objects.filter(otp_until__lte=timezone.now()).exclude(otp_digest="").update(otp_digest="")
         with transaction.atomic():
             for event in m.CareEvent.objects.select_for_update().filter(
                     kind="follow_up", reminded=False, due__lte=timezone.now())[:200]:

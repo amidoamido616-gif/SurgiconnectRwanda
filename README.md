@@ -1,5 +1,9 @@
 # SurgiConnect Rwanda
 
+**ITLAD701** · [Assessment guide](docs/assessment-checklist.md) · [ERD](docs/relationships.md) · [Swagger](http://127.0.0.1:8081/api/v1/docs/) · [HTTP results](docs/testing-report.md) · [Deployment](docs/deployment-guide.md)
+
+Run **Start Assessment API.cmd** for the isolated local demonstration. The existing portal also serves [API documentation](http://localhost:5173/api/v1/docs/) while running.
+
 Smart National Surgery Waiting List, Hospital Coordination and Cancellation Management System
 
 **Reducing Waiting Time. Saving Lives.**

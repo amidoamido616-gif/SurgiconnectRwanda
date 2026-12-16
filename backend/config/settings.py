@@ -32,6 +32,9 @@ DATABASES = {"default": {
 }}
 if DEMO and os.environ.get("USE_SQLITE") == "1":
     DATABASES["default"] = {"ENGINE": "django.db.backends.sqlite3", "NAME": BASE_DIR / ("identity-demo.sqlite3" if os.getenv("IDENTITY_PREVIEW") == "1" else "demo.sqlite3")}
+if DEMO and os.getenv("ASSESSMENT_LOCAL") == "1" and os.getenv("USE_SQLITE") == "1":
+    DATABASES["default"]["NAME"] = BASE_DIR / "assessment.sqlite3"
+
 AUTH_USER_MODEL = "care.User"
 AUTH_PASSWORD_VALIDATORS = [
     {"NAME": f"django.contrib.auth.password_validation.{validator}"}
@@ -84,3 +87,13 @@ if not ACCOUNT_KEY and not DEMO:
 SMS_URL = os.getenv("SMS_GATEWAY_URL", "")
 SMS_TOKEN = os.getenv("SMS_GATEWAY_TOKEN", "")
 EMAIL_TIMEOUT = 10
+
+
+SPECTACULAR_SETTINGS.update({
+    "VERSION":"1.0.0",
+    "DESCRIPTION":"Surgical coordination API. Use synthetic data for assessment. Paths use /api/v1/. The /api/ compatibility alias accepts the same operations.",
+    "PREPROCESSING_HOOKS":["care.contracts.canonical"],
+    "POSTPROCESSING_HOOKS":["drf_spectacular.hooks.postprocess_schema_enums","care.contracts.enrich"],
+
+})
+SECURE_REDIRECT_EXEMPT = [r"^api/v1/health/$"]

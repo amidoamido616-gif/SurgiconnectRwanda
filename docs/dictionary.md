@@ -2,7 +2,7 @@
 
 Django field types and declared relationships. Framework-owned tables are omitted.
 
-## User ? users
+## User — users
 
 | Field | Type | Nullable | Unique | References |
 |---|---|---|---|---|
@@ -20,12 +20,27 @@ Django field types and declared relationships. Framework-owned tables are omitte
 | role | CharField | False | False |  |
 | hospital | ForeignKey | True | False | Hospital |
 | language | CharField | False | False |  |
-| totp_secret | CharField | False | False |  |
+| totp_secret | TextField | False | False |  |
+| state | CharField | False | False |  |
+| session_version | PositiveIntegerField | False | False |  |
+| enrollment | TextField | False | False |  |
+| patient_code | UUIDField | True | True |  |
+| contact_verified | CharField | False | False |  |
+| alerts | JSONField | False | False |  |
+| avatar | TextField | False | False |  |
+| license_number | CharField | False | False |  |
+| license_until | DateField | True | False |  |
+| license_reference | CharField | False | False |  |
+| affiliation_reference | CharField | False | False |  |
+| challenge | UUIDField | True | True |  |
+| otp_digest | CharField | False | False |  |
+| otp_until | DateTimeField | True | False |  |
+| otp_attempts | PositiveSmallIntegerField | False | False |  |
 | totp_last_step | BigIntegerField | False | False |  |
 | groups | ManyToManyField | False | False | Group |
 | user_permissions | ManyToManyField | False | False | Permission |
 
-## NationalRelease ? care_nationalrelease
+## NationalRelease — care_nationalrelease
 
 | Field | Type | Nullable | Unique | References |
 |---|---|---|---|---|
@@ -41,7 +56,7 @@ Django field types and declared relationships. Framework-owned tables are omitte
 | patients | PositiveIntegerField | True | False |  |
 | referrals | PositiveIntegerField | True | False |  |
 
-## FacilityRelease ? care_facilityrelease
+## FacilityRelease — care_facilityrelease
 
 | Field | Type | Nullable | Unique | References |
 |---|---|---|---|---|
@@ -67,7 +82,7 @@ Django field types and declared relationships. Framework-owned tables are omitte
 | longitude | FloatField | False | False |  |
 | verified_services | ManyToManyField | False | False | Specialty |
 
-## Hospital ? hospitals
+## Hospital — hospitals
 
 | Field | Type | Nullable | Unique | References |
 |---|---|---|---|---|
@@ -82,7 +97,7 @@ Django field types and declared relationships. Framework-owned tables are omitte
 | active | BooleanField | False | False |  |
 | specialties | ManyToManyField | False | False | Specialty |
 
-## Specialty ? surgical_specialties
+## Specialty — surgical_specialties
 
 | Field | Type | Nullable | Unique | References |
 |---|---|---|---|---|
@@ -93,7 +108,7 @@ Django field types and declared relationships. Framework-owned tables are omitte
 | description | CharField | False | False |  |
 | public | BooleanField | False | False |  |
 
-## Department ? departments
+## Department — departments
 
 | Field | Type | Nullable | Unique | References |
 |---|---|---|---|---|
@@ -103,7 +118,7 @@ Django field types and declared relationships. Framework-owned tables are omitte
 | hospital | ForeignKey | False | False | Hospital |
 | name | CharField | False | False |  |
 
-## Equipment ? medical_equipment
+## Equipment — medical_equipment
 
 | Field | Type | Nullable | Unique | References |
 |---|---|---|---|---|
@@ -112,7 +127,7 @@ Django field types and declared relationships. Framework-owned tables are omitte
 | updated_at | DateTimeField | False | False |  |
 | name | CharField | False | True |  |
 
-## Procedure ? surgical_procedures
+## Procedure — surgical_procedures
 
 | Field | Type | Nullable | Unique | References |
 |---|---|---|---|---|
@@ -124,7 +139,7 @@ Django field types and declared relationships. Framework-owned tables are omitte
 | needs_icu | BooleanField | False | False |  |
 | equipment | ManyToManyField | False | False | Equipment |
 
-## Doctor ? doctors
+## Doctor — doctors
 
 | Field | Type | Nullable | Unique | References |
 |---|---|---|---|---|
@@ -135,7 +150,7 @@ Django field types and declared relationships. Framework-owned tables are omitte
 | specialty | ForeignKey | False | False | Specialty |
 | available | BooleanField | False | False |  |
 
-## Room ? operating_rooms
+## Room — operating_rooms
 
 | Field | Type | Nullable | Unique | References |
 |---|---|---|---|---|
@@ -146,7 +161,7 @@ Django field types and declared relationships. Framework-owned tables are omitte
 | name | CharField | False | False |  |
 | available | BooleanField | False | False |  |
 
-## Resource ? hospital_resources
+## Resource — hospital_resources
 
 | Field | Type | Nullable | Unique | References |
 |---|---|---|---|---|
@@ -159,7 +174,7 @@ Django field types and declared relationships. Framework-owned tables are omitte
 | quantity | PositiveIntegerField | False | False |  |
 | maintenance | BooleanField | False | False |  |
 
-## Patient ? patients
+## Patient — patients
 
 | Field | Type | Nullable | Unique | References |
 |---|---|---|---|---|
@@ -176,7 +191,7 @@ Django field types and declared relationships. Framework-owned tables are omitte
 | hospital | ForeignKey | False | False | Hospital |
 | assigned_doctor | ForeignKey | True | False | Doctor |
 
-## Waiting ? waiting_lists
+## Waiting — waiting_lists
 
 | Field | Type | Nullable | Unique | References |
 |---|---|---|---|---|
@@ -192,7 +207,7 @@ Django field types and declared relationships. Framework-owned tables are omitte
 | status | CharField | False | False |  |
 | ready | BooleanField | False | False |  |
 
-## PriorityHistory ? patient_priorities
+## PriorityHistory — patient_priorities
 
 | Field | Type | Nullable | Unique | References |
 |---|---|---|---|---|
@@ -204,7 +219,7 @@ Django field types and declared relationships. Framework-owned tables are omitte
 | clinician | ForeignKey | False | False | User |
 | reason | CharField | False | False |  |
 
-## Campaign ? surgery_campaigns
+## Campaign — surgery_campaigns
 
 | Field | Type | Nullable | Unique | References |
 |---|---|---|---|---|
@@ -218,7 +233,7 @@ Django field types and declared relationships. Framework-owned tables are omitte
 | capacity | PositiveIntegerField | False | False |  |
 | hospitals | ManyToManyField | False | False | Hospital |
 
-## Appointment ? surgery_appointments
+## Appointment — surgery_appointments
 
 | Field | Type | Nullable | Unique | References |
 |---|---|---|---|---|
@@ -236,7 +251,7 @@ Django field types and declared relationships. Framework-owned tables are omitte
 | outcome | CharField | False | False |  |
 | cancellation_requested | BooleanField | False | False |  |
 
-## Cancellation ? surgery_cancellations
+## Cancellation — surgery_cancellations
 
 | Field | Type | Nullable | Unique | References |
 |---|---|---|---|---|
@@ -247,7 +262,7 @@ Django field types and declared relationships. Framework-owned tables are omitte
 | reason | CharField | False | False |  |
 | actor | ForeignKey | False | False | User |
 
-## Slot ? available_slots
+## Slot — available_slots
 
 | Field | Type | Nullable | Unique | References |
 |---|---|---|---|---|
@@ -258,7 +273,7 @@ Django field types and declared relationships. Framework-owned tables are omitte
 | appointment | OneToOneField | True | True | Appointment |
 | open | BooleanField | False | False |  |
 
-## Replacement ? replacement_requests
+## Replacement — replacement_requests
 
 | Field | Type | Nullable | Unique | References |
 |---|---|---|---|---|
@@ -271,7 +286,7 @@ Django field types and declared relationships. Framework-owned tables are omitte
 | status | CharField | False | False |  |
 | clinician | ForeignKey | True | False | User |
 
-## Referral ? hospital_referrals
+## Referral — hospital_referrals
 
 | Field | Type | Nullable | Unique | References |
 |---|---|---|---|---|
@@ -285,7 +300,7 @@ Django field types and declared relationships. Framework-owned tables are omitte
 | requester | ForeignKey | False | False | User |
 | clinician | ForeignKey | True | False | User |
 
-## Notification ? notifications
+## Notification — notifications
 
 | Field | Type | Nullable | Unique | References |
 |---|---|---|---|---|
@@ -296,7 +311,7 @@ Django field types and declared relationships. Framework-owned tables are omitte
 | event | CharField | False | False |  |
 | read | BooleanField | False | False |  |
 
-## AppointmentHistory ? appointment_history
+## AppointmentHistory — appointment_history
 
 | Field | Type | Nullable | Unique | References |
 |---|---|---|---|---|
@@ -309,7 +324,7 @@ Django field types and declared relationships. Framework-owned tables are omitte
 | start | DateTimeField | False | False |  |
 | end | DateTimeField | False | False |  |
 
-## Audit ? audit_logs
+## Audit — audit_logs
 
 | Field | Type | Nullable | Unique | References |
 |---|---|---|---|---|
@@ -320,7 +335,7 @@ Django field types and declared relationships. Framework-owned tables are omitte
 | event | CharField | False | False |  |
 | target | CharField | False | False |  |
 
-## RegistryEntry ? care_registryentry
+## RegistryEntry — care_registryentry
 
 | Field | Type | Nullable | Unique | References |
 |---|---|---|---|---|
@@ -329,6 +344,7 @@ Django field types and declared relationships. Framework-owned tables are omitte
 | updated_at | DateTimeField | False | False |  |
 | source | CharField | False | False |  |
 | name | CharField | False | False |  |
+| application | TextField | False | False |  |
 | normalized_name | CharField | False | True |  |
 | category | CharField | False | False |  |
 | province | CharField | False | False |  |
@@ -341,7 +357,7 @@ Django field types and declared relationships. Framework-owned tables are omitte
 | reviewed_at | DateTimeField | True | False |  |
 | status | CharField | False | False |  |
 
-## SupportTicket ? care_supportticket
+## SupportTicket — care_supportticket
 
 | Field | Type | Nullable | Unique | References |
 |---|---|---|---|---|
@@ -354,7 +370,7 @@ Django field types and declared relationships. Framework-owned tables are omitte
 | message | CharField | False | False |  |
 | status | CharField | False | False |  |
 
-## AssessmentReferral ? care_assessmentreferral
+## AssessmentReferral — care_assessmentreferral
 
 | Field | Type | Nullable | Unique | References |
 |---|---|---|---|---|
@@ -370,3 +386,61 @@ Django field types and declared relationships. Framework-owned tables are omitte
 | response | CharField | False | False |  |
 | status | CharField | False | False |  |
 | clinician | ForeignKey | True | False | User |
+
+## CareEvent — care_careevent
+
+| Field | Type | Nullable | Unique | References |
+|---|---|---|---|---|
+| id | BigAutoField | False | True |  |
+| created_at | DateTimeField | False | False |  |
+| updated_at | DateTimeField | False | False |  |
+| patient | ForeignKey | False | False | Patient |
+| waiting | ForeignKey | True | False | Waiting |
+| hospital | ForeignKey | False | False | Hospital |
+| actor | ForeignKey | False | False | User |
+| kind | CharField | False | False |  |
+| stage | CharField | False | False |  |
+| status | CharField | False | False |  |
+| content | TextField | False | False |  |
+| attachment | TextField | False | False |  |
+| due | DateTimeField | True | False |  |
+| reminded | BooleanField | False | False |  |
+| parent | ForeignKey | True | False | CareEvent |
+| rating | PositiveSmallIntegerField | True | False |  |
+
+## ProxyGrant — care_proxygrant
+
+| Field | Type | Nullable | Unique | References |
+|---|---|---|---|---|
+| id | BigAutoField | False | True |  |
+| created_at | DateTimeField | False | False |  |
+| updated_at | DateTimeField | False | False |  |
+| patient | ForeignKey | False | False | Patient |
+| caregiver | ForeignKey | False | False | User |
+| reviewer | ForeignKey | True | False | User |
+| expires | DateField | False | False |  |
+| evidence | TextField | False | False |  |
+| revoked | BooleanField | False | False |  |
+
+## IdentityPass — care_identitypass
+
+| Field | Type | Nullable | Unique | References |
+|---|---|---|---|---|
+| id | BigAutoField | False | True |  |
+| created_at | DateTimeField | False | False |  |
+| updated_at | DateTimeField | False | False |  |
+| user | ForeignKey | False | False | User |
+| digest | CharField | False | True |  |
+| expires | DateTimeField | False | False |  |
+
+## Delivery — care_delivery
+
+| Field | Type | Nullable | Unique | References |
+|---|---|---|---|---|
+| id | BigAutoField | False | True |  |
+| created_at | DateTimeField | False | False |  |
+| updated_at | DateTimeField | False | False |  |
+| notification | ForeignKey | False | False | Notification |
+| channel | CharField | False | False |  |
+| sent | BooleanField | False | False |  |
+| attempts | PositiveSmallIntegerField | False | False |  |

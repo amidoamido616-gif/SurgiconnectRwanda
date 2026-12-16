@@ -4,7 +4,8 @@ import { request, type Session } from "./api";
 
 const names: Record<string, string> = {
   patient: "Patient",
-  doctor: "Doctor",surgeon:"Surgeon",
+  doctor: "Doctor",
+  surgeon: "Surgeon",
   hospital_admin: "Hospital administrator",
   center: "Health center",
   referral_officer: "Referral officer",
@@ -97,7 +98,9 @@ export function Registration({
         "POST",
         {
           ...Object.fromEntries(new FormData(e.currentTarget)),
-          role:role==="surgeon"?"doctor":role, profession:role,intake:"full",
+          role: role === "surgeon" ? "doctor" : role,
+          profession: role,
+          intake: "full",
           challenge: key,
           resend,
         },
@@ -133,7 +136,7 @@ export function Registration({
               ? "Account verified"
               : "Pending approval"
             : verify
-              ? "Verify your email"
+              ? "Verify your contact"
               : names[role] + " registration"}
         </h1>
         {done ? (
@@ -151,8 +154,8 @@ export function Registration({
             {verify ? (
               <>
                 <p>
-                  Enter the six-digit code sent to your email. It expires in 10
-                  minutes.
+                  Enter the six-digit code sent to your phone or email. It
+                  expires in 10 minutes.
                 </p>
                 <label>
                   Verification code
@@ -190,12 +193,20 @@ export function Registration({
                   "district",
                   "sector",
                   "cell",
-                  "source","facility_id","contact_email","phone","specialties","theatres","equipment","beds","authorized_staff",
+                  "source",
+                  "facility_id",
+                  "contact_email",
+                  "phone",
+                  "specialties",
+                  "theatres",
+                  "equipment",
+                  "beds",
+                  "authorized_staff",
                 ].map((k) => (
                   <label key={k}>
                     {k === "source"
                       ? "Official facility URL"
-                      : k[0].toUpperCase() + k.slice(1).replaceAll("_"," ")}
+                      : k[0].toUpperCase() + k.slice(1).replaceAll("_", " ")}
                     {k === "province" ? (
                       <select name={k}>
                         {[
@@ -210,7 +221,15 @@ export function Registration({
                       </select>
                     ) : (
                       <input
-                        type={k==="contact_email"?"email":["theatres","beds"].includes(k)?"number":k === "source" ? "url" : "text"}
+                        type={
+                          k === "contact_email"
+                            ? "email"
+                            : ["theatres", "beds"].includes(k)
+                              ? "number"
+                              : k === "source"
+                                ? "url"
+                                : "text"
+                        }
                         name={k}
                         required
                       />
@@ -222,14 +241,30 @@ export function Registration({
               <>
                 <Details />
                 <Hospital />
-                {["doctor","surgeon"].includes(role) && <><label>Phone<input type="tel" name="phone" required/></label><label>Specialization<input name="specialization" required/></label><label>Credential reference<input name="credentials" required/></label></>} {["doctor","surgeon"].includes(role) && (
+                {["doctor", "surgeon"].includes(role) && (
+                  <>
+                    <label>
+                      Phone
+                      <input type="tel" name="phone" required />
+                    </label>
+                    <label>
+                      Specialization
+                      <input name="specialization" required />
+                    </label>
+                    <label>
+                      Credential reference
+                      <input name="credentials" required />
+                    </label>
+                  </>
+                )}{" "}
+                {["doctor", "surgeon"].includes(role) && (
                   <label>
                     Professional licence number
                     <input name="license_number" required />
                   </label>
                 )}
                 <p>
-                  {["doctor","surgeon"].includes(role)
+                  {["doctor", "surgeon"].includes(role)
                     ? "Your licence and affiliation must be approved before activation."
                     : "Email verification creates a personal account. Hospital staff must verify identity separately before linking clinical records."}
                 </p>
@@ -275,7 +310,8 @@ type Row = {
   state: string;
   is_active: boolean;
   hospital__name: string;
-  credentials?:Record<string,string>;license_number: string;
+  credentials?: Record<string, string>;
+  license_number: string;
   license_reference: string;
   affiliation_reference: string;
   license_until: string;
@@ -318,6 +354,8 @@ export function Management({ session }: { session: Session }) {
     [notice, show] = useState(""),
     [busy, wait] = useState(false),
     [revision, bump] = useState(0);
+  const [verification, setVerification] = useState("");
+  const [channel, via] = useState("email");
   const [queue, setQueue] = useState<number[]>([]);
   const [page, go] = useState(1),
     [filters, filter] = useState({
@@ -336,6 +374,7 @@ export function Management({ session }: { session: Session }) {
   const action = (key: string, item?: Row) => {
     select(item);
     choose(key);
+    via("email");
     change("center");
     fail("");
     show("");
@@ -398,9 +437,16 @@ export function Management({ session }: { session: Session }) {
         },
       );
       action("");
+      setVerification(
+        assisted && channel === "sms" && result.challenge
+          ? "/#verify/" + result.challenge + "/patient"
+          : "",
+      );
       show(
-        assisted
-          ? "Verification sent. The patient must finish registration privately using the email link."
+        assisted && result.challenge
+          ? channel === "sms"
+            ? "Code sent. Open a private patient session on the clinic device using the verification link below."
+            : "Verification sent. The patient must finish registration privately using the email link."
           : result.detail,
       );
       bump((n) => n + 1);
@@ -451,12 +497,64 @@ export function Management({ session }: { session: Session }) {
           {notice}
         </p>
       )}
+      {verification && (
+        <a href={verification} target="_blank" rel="noopener noreferrer">
+          Patient verification · open on a private device
+        </a>
+      )}
       {op ? (
         <form className="card identity-grid" key={op} onSubmit={submit}>
           <h3>
             {labels[op]} {row?.username}
           </h3>
-          {["invite", "assist"].includes(op) && <Details />}
+          {op === "invite" && <Details />}
+          {op === "assist" && (
+            <>
+              <label>
+                Patient access
+                <select
+                  name="channel"
+                  value={channel}
+                  onChange={(e) => via(e.target.value)}
+                >
+                  <option value="email">Email</option>
+                  <option value="sms">Basic phone and clinic device</option>
+                  <option value="in_person">In person only</option>
+                </select>
+              </label>
+              {channel === "email" ? (
+                <Details />
+              ) : (
+                <>
+                  <label>
+                    First name
+                    <input name="first_name" required />
+                  </label>
+                  <label>
+                    Last name
+                    <input name="last_name" required />
+                  </label>
+                  {channel === "sms" ? (
+                    <>
+                      <label>
+                        Phone
+                        <input name="phone" required />
+                      </label>
+                      <label>
+                        Username
+                        <input name="username" required />
+                      </label>
+                    </>
+                  ) : (
+                    <label>
+                      Identity check reference
+                      <input name="reference" required />
+                    </label>
+                  )}
+                </>
+              )}
+            </>
+          )}
           {op === "invite" && (
             <>
               <Roles
@@ -499,7 +597,9 @@ export function Management({ session }: { session: Session }) {
                 <input name="record" type="number" required min="1" />
               </label>
               <label>
-                {op === "link" ? "Patient" : "Doctor"} username
+                {op === "link"
+                  ? "Patient username or assisted ID"
+                  : "Doctor username"}
                 <input required name="username" />
               </label>
             </>
@@ -681,7 +781,13 @@ export function Management({ session }: { session: Session }) {
                             <td>
                               {names[r.role]}
                               <small>{r.hospital__name}</small>
-                              {r.credentials&&Object.keys(r.credentials).length>0&&<small>{Object.values(r.credentials).join(" · ")}</small>}{r.license_number && (
+                              {r.credentials &&
+                                Object.keys(r.credentials).length > 0 && (
+                                  <small>
+                                    {Object.values(r.credentials).join(" · ")}
+                                  </small>
+                                )}
+                              {r.license_number && (
                                 <small>
                                   Licence {r.license_number} {r.license_until}
                                 </small>

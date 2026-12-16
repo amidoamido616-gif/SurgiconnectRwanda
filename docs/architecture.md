@@ -1,4 +1,4 @@
-# SurgiConnect Rwanda ? Requirements and architecture
+# SurgiConnect Rwanda — Requirements and architecture
 
 ## Scope and acceptance baseline
 
@@ -8,7 +8,7 @@ This working specification covers the implemented subset of the 36-section natio
 |---|---|---|
 | Public access without authentication | Localized landing content, hospital filtering, list and map, public support intake | Translation review across all routes, licensed images, keyboard, low-bandwidth, screen-reader and mobile trials |
 | Verified publication | Ministry review queue, approved service intersection, expiry, publication snapshots, automatic revocation on model edits | Complete private and public registry, authoritative facility codes, surveyed coordinates, service verification and operational ownership |
-| Identity and access | Six roles, local accounts, staff activation and TOTP, short-lived access tokens, rotating refresh tokens | Approved identity, caregiver delegation, assisted recovery, professional credential verification and federation |
+| Identity and access | Eight role codes, local accounts, staff activation and TOTP, short-lived access tokens, rotating refresh tokens | Approved identity, caregiver delegation, assisted recovery, professional credential verification and federation |
 | Surgical pathway | Clinician-reviewed priority, scheduling, cancellation, candidate review, referral and outcome entry | Preoperative protocols, independent clinical validation, resource freshness, staffed team reservations and full follow-up |
 | Operational oversight | Restricted reports, district and specialty filters, exports, system health and audit views | Disclosure thresholds, full observability, security monitoring, workload tests and measured recovery |
 | National exchange | Local versioned REST endpoints and generated OpenAPI | Authorized identifiers, agreed FHIR versions, profiles, terminology, consent, sandbox contract tests and reconciliation |

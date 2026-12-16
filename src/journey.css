@@ -1,0 +1,215 @@
+.sc-care {
+  --deep: #073b4c;
+  --tint-care: #e8f5f2;
+  --care-line: #d9e6e9;
+  display: grid;
+  gap: 18px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+  color: var(--ink);
+}
+.sc-care > section,
+.sc-care > details {
+  padding: clamp(16px, 2.5vw, 30px);
+  background: var(--surface);
+  border: 1px solid var(--care-line);
+  border-radius: 8px;
+  display: grid;
+  gap: 16px;
+  min-width: 0;
+}
+.sc-care > section > h3,
+.sc-care nav,
+.sc-care nav a,
+.sc-care h3,
+.sc-care .btn {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  margin: 0;
+}
+.sc-care h3 svg,
+.sc-care nav a,
+.sc-care a:not(.btn),
+.sc-care button:not(.btn) {
+  color: var(--accent);
+  font-weight: 650;
+}
+.sc-care .btn {
+  border-radius: 6px;
+  box-shadow: none;
+  justify-content: center;
+}
+.sc-care .solid {
+  background: #087580;
+  color: white;
+}
+.sc-care :is(input:not([type="checkbox"]), select, textarea) {
+  background: var(--surface);
+  color: var(--ink);
+  display: block;
+  padding: 10px 12px;
+  min-height: 44px;
+  border-radius: 5px;
+  border: 1px solid #96adb6;
+  width: 100%;
+  min-width: 0;
+  font-size: 1rem;
+  font-weight: 400;
+}
+.sc-care label {
+  display: grid;
+  gap: 7px;
+  font-size: 0.9rem;
+  font-weight: 600;
+  min-width: 0;
+}
+.sc-care label:has(input[type="checkbox"]) {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.sc-care input[type="checkbox"] {
+  width: 18px;
+  height: 18px;
+  accent-color: #087f8c;
+}
+.sc-care article {
+  padding: 14px 0;
+  border-top: 1px solid var(--edge);
+}
+.sc-care :is(p, small) {
+  margin: 0;
+  line-height: 1.6;
+  color: var(--copy);
+}
+.sc-care small {
+  display: block;
+}
+.sc-care .error {
+  color: #b91c1c;
+}
+.sc-care form:not(.identity-grid) {
+  display: grid;
+  gap: 12px;
+  justify-items: start;
+}
+.sc-care form:not(.identity-grid) label {
+  width: 100%;
+}
+.sc-care progress,
+.sc-care meter {
+  width: 100%;
+  height: 10px;
+  accent-color: #087f8c;
+}
+.sc-care img:not(.logo-image) {
+  max-height: 70vh;
+  object-fit: contain;
+}
+.sc-pass {
+  background: white;
+  color: #073b4c;
+  padding: 12px;
+  border: 1px solid var(--edge);
+  border-radius: 6px;
+}
+.care-track {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(215px, 100%), 1fr));
+  gap: 10px;
+  padding: 0;
+  list-style: none;
+}
+.care-track li {
+  display: flex;
+  gap: 10px;
+  padding: 13px;
+  border: 1px solid var(--edge);
+  border-radius: 6px;
+  font-weight: 600;
+  font-size: 0.88rem;
+}
+.care-track svg {
+  flex: none;
+  width: 18px;
+  color: #64748b;
+}
+.care-track [data-state="completed"] svg {
+  color: #15803d;
+}
+.care-track [data-state="current"] {
+  border-color: #087f8c;
+  background: var(--tint);
+}
+.care-track [data-state="cancelled"],
+.care-track [data-state="rejected"] {
+  border-color: #dc2626;
+}
+.care-track [data-state="postponed"],
+.care-track [data-state="awaiting_information"] {
+  border-color: #f59e0b;
+}
+.sc-signup {
+  max-width: 920px;
+  padding: 32px 0 70px;
+}
+.sc-signup h1 {
+  font-size: clamp(1.55rem, 3vw, 2.1rem);
+  letter-spacing: -0.03em;
+  margin: 0;
+  color: var(--navy);
+}
+.sc-signup fieldset:not([hidden]) {
+  grid-column: 1/-1;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 20px 24px;
+  min-width: 0;
+  padding: 0;
+  border: 0;
+}
+.sc-signup legend {
+  position: absolute;
+  clip-path: inset(50%);
+}
+.signup-steps {
+  display: flex;
+  justify-content: space-between;
+  gap: 10px;
+  list-style: none;
+  font-size: 0.8rem;
+  padding: 0;
+  color: var(--copy);
+}
+.signup-steps li[aria-current] {
+  font-weight: 750;
+  color: var(--accent);
+}
+.sc-signup .solid {
+  grid-column: 2;
+}
+.sc-signup nav {
+  font-size: 0.9rem;
+  flex-wrap: wrap;
+}
+.sc-signup .brand {
+  justify-self: start;
+}
+@media (max-width: 640px) {
+  .signup-steps li:not([aria-current]) {
+    display: none;
+  }
+  .sc-signup fieldset:not([hidden]) {
+    grid-template-columns: 1fr;
+  }
+  .sc-signup .solid {
+    grid-column: 1;
+  }
+  .sc-care > section {
+    padding: 16px;
+  }
+  .sc-signup .identity-grid {
+    grid-template-columns: 1fr;
+  }
+}

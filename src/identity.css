@@ -130,3 +130,7 @@
 .identity-grid button[value="resend"] {
   grid-column: 1/-1;
 }
+
+.auth-page .form-stack[hidden] {
+  display: none;
+}

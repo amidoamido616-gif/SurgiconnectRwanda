@@ -24,5 +24,15 @@ jobs:
         working-directory: backend
       - run: python manage.py test care
         working-directory: backend
-      - run: python manage.py spectacular --fail-on-warn --file ../docs/openapi.yaml
+      - run: python manage.py spectacular --validate --fail-on-warn --file ../docs/openapi.yaml
         working-directory: backend
+
+      - run: python backend/manage.py document_schema
+      - run: git diff --exit-code -- docs/relationships.md docs/dictionary.md
+      - name: Exercise API over HTTP
+        run: |
+          python backend/assessment_server.py &
+          pid=$!
+          trap 'kill "$pid"' EXIT
+          curl --retry 20 --retry-connrefused --retry-delay 1 -fsS http://127.0.0.1:8081/api/v1/health/
+          python deployment/check_assessment.py

@@ -85,7 +85,7 @@ export const translated: Record<string, string> = {
   resources: "Resources|Ibikoresho|Ressources|Rasilimali",
   rooms: "Operating rooms|Aho babagira|Blocs opératoires|Vyumba vya upasuaji",
   support: "Support requests|Ubufasha|Assistance|Msaada",
-  care:"Care and communication|Ubuvuzi n’itumanaho|Soins et communication",
+  care: "Care and communication|Ubuvuzi n’itumanaho|Soins et communication",
   accounts: "Accounts|Konti|Comptes|Akaunti",
   registry:
     "Facility verification|Kugenzura ibitaro|Vérification|Uthibitishaji",
@@ -242,7 +242,9 @@ export function Shell({
       }
     }
     void load();
-    const timer = setInterval(()=>{if(!document.hidden)void load()}, 30000);
+    const timer = setInterval(() => {
+      if (!document.hidden) void load();
+    }, 30000);
     window.addEventListener("records-changed", load);
     return () => {
       live = false;
@@ -371,6 +373,7 @@ export function Shell({
           t("Operations|Ibikorwa|Opérations|Shughuli"),
           [
             "hospitals",
+            "network",
             "doctors",
             "rooms",
             "resources",

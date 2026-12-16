@@ -1,5 +1,7 @@
+from . import contracts as docs
 from drf_spectacular.utils import extend_schema, inline_serializer
 import time
+import uuid
 
 import pyotp
 from django.conf import settings
@@ -95,6 +97,7 @@ def login(request):
             user.save(update_fields=["totp_last_step"])
     token = RefreshToken.for_user(user)
     token["version"] = user.session_version
+    token["end"] = token["exp"]
     flow.audit(user, "login", user)
     response = Response({"access": str(token.access_token), "refresh": str(token), "user": user_info(user)})
     if request.data.get("remember") in (True, "on"):
@@ -110,6 +113,7 @@ def remember(response, token):
     response.data["refresh"] = "cookie"
 
 
+@docs.extend_schema(methods=["POST"], request=dict, responses={200:docs.SESSION})
 @api_view(["POST"])
 @permission_classes([AllowAny])
 @throttle_classes([AuthThrottle])
@@ -160,14 +164,43 @@ def profile(request):
 @api_view(["POST"])
 @permission_classes([AllowAny])
 @throttle_classes([AuthThrottle])
+@transaction.atomic
 def request_reset(request):
     username = str(request.data.get("username", ""))[:150]
-    user = m.User.objects.filter(username=username, is_active=True).exclude(email="").first()
+    user = m.User.objects.select_for_update().filter(username=username,is_active=True).first()
+    key = uuid.uuid4()
     if user:
-        from .identity import deliver
-        deliver(lambda: send_account_link(user, "password"))
+        from .identity import deliver, challenge
+        if user.contact_verified == "sms" and user.role == m.Role.PATIENT:
+            from datetime import timedelta
+            if not user.otp_until or user.otp_until <= timezone.now()+timedelta(minutes=9):
+                challenge(user)
+            key = user.challenge
+        elif user.email:
+            deliver(lambda: send_account_link(user, "password"))
         flow.audit(None, "password_reset_requested", user)
-    return Response({"detail": "If the account is eligible, a reset link will be sent to its registered email."})
+    return Response({"challenge":key,"detail":"If eligible, check your verified email for a reset link or your phone for a code."})
+
+
+@docs.extend_schema(methods=["POST"], request=dict, responses={200:docs.fields("token")})
+@api_view(["POST"])
+@permission_classes([AllowAny])
+@throttle_classes([AuthThrottle])
+@transaction.atomic
+def recovery_code(request):
+    from django.contrib.auth.hashers import check_password
+    key = serializers.UUIDField().run_validation(request.data.get("challenge"))
+    user = m.User.objects.select_for_update().filter(challenge=key,role=m.Role.PATIENT,
+        contact_verified="sms",is_active=True,otp_until__gt=timezone.now(),otp_attempts__lt=5).first()
+    if not user or not check_password(str(request.data.get("code","")), user.otp_digest):
+        if user:
+            user.otp_attempts += 1
+            user.save(update_fields=["otp_attempts"])
+        return Response({"detail":"Invalid or expired reset code."}, status=400)
+    user.challenge, user.otp_digest, user.otp_until = None, "", None
+    user.save()
+    token = signing.dumps({"id":user.pk,"proof":default_token_generator.make_token(user)}, salt="password")
+    return Response({"token":token})
 
 
 @extend_schema(request=inline_serializer(name="CompleteResetInput",fields={"purpose":serializers.CharField(required=True), "token":serializers.CharField(required=True), "password":serializers.CharField(required=False), "otp":serializers.CharField(required=False), "enroll":serializers.BooleanField(required=False)}), responses=message_schema)
@@ -207,6 +240,7 @@ def complete_reset(request):
         user.is_active = True
         if kind == "activation":
             user.state = "active"
+            user.contact_verified = "email"
         user.session_version += 1
         user.save()
         for old_token in OutstandingToken.objects.filter(user=user, expires_at__gt=timezone.now()):
@@ -218,7 +252,7 @@ def complete_reset(request):
     return Response({"detail": "Account access updated."})
 
 
-@extend_schema(exclude=True)
+@extend_schema(request=dict,responses={200:docs.SESSION}, description="Local fictional training only. Always returns 404 outside DEMO_MODE.")
 @api_view(["POST"])
 @permission_classes([AllowAny])
 @throttle_classes([AuthThrottle])

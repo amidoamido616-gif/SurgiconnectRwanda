@@ -1,5 +1,7 @@
+from threading import Lock
 from django.urls import include, path
-from drf_spectacular.views import SpectacularAPIView
+from drf_spectacular.views import SpectacularAPIView, SpectacularJSONAPIView
+from care import contracts
 from rest_framework.routers import DefaultRouter
 from rest_framework_simplejwt.views import TokenRefreshView
 
@@ -24,7 +26,28 @@ class Refresh(TokenRefreshView):
     throttle_classes = [auth_api.AuthThrottle]
 
 
+# Schema generation temporarily modifies view metadata shared across threads.
+_schema_lock = Lock()
+
+
+class SerializedSchema:
+    schema = None
+
+    def get(self, request, *args, **kwargs):
+        with _schema_lock:
+            return super().get(request, *args, **kwargs)
+
+
+class Schema(SerializedSchema, SpectacularAPIView):
+    pass
+
+
+class JsonSchema(SerializedSchema, SpectacularJSONAPIView):
+    pass
+
+
 endpoints = [
+    path("health/", contracts.readiness),
     path("care/", journey.care),
     path("preferences/", journey.preferences),
     path("locations/", enrollment.locations),
@@ -41,10 +64,18 @@ endpoints = [
     path("auth/logout/", auth_api.logout),
     path("auth/profile/", auth_api.profile),
     path("auth/refresh/", Refresh.as_view()),
+    path("auth/recovery-code/", auth_api.recovery_code),
     path("auth/reset/", auth_api.request_reset),
     path("auth/reset/complete/", auth_api.complete_reset),
-    path("schema/", SpectacularAPIView.as_view()),
+    path("schema/", Schema.as_view()),
     path("", include(router.urls)),
 ]
 
-urlpatterns = [path("api/v1/", include(endpoints)), path("api/", include(endpoints))]
+urlpatterns = [
+    path("api/v1/docs/<str:asset>", contracts.swagger_asset),
+    path("api/v1/openapi.json", JsonSchema.as_view(), name="openapi"),
+    path("api/v1/docs/", contracts.swagger),
+    path("api/docs/", contracts.swagger),
+    path("api/openapi.json", JsonSchema.as_view()),
+    path("api/v1/", include(endpoints)), path("api/", include(endpoints)),
+]

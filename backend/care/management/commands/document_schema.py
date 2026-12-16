@@ -9,7 +9,7 @@ class Command(BaseCommand):
         dictionary = ["# Application data dictionary", "", "Django field types and declared relationships. Framework-owned tables are omitted."]
         for model in apps.get_app_config("care").get_models():
             name = model.__name__
-            dictionary.extend(["", f"## {name} ? {model._meta.db_table}", "",
+            dictionary.extend(["", f"## {name} — {model._meta.db_table}", "",
                 "| Field | Type | Nullable | Unique | References |", "|---|---|---|---|---|"])
             diagram.append(f"    {name} {{")
             edges = []
@@ -19,7 +19,15 @@ class Command(BaseCommand):
                 if target:
                     cardinality = "}o" if field.many_to_many else ("|o" if field.null else "||")
                     edges.append(f'    {target} {cardinality}--{"o|" if field.unique else "o{"} {name} : {field.name}')
-                diagram.append(f"        {kind} {field.name}")
+                keys = []
+                if field.primary_key:
+                    keys.append("PK")
+                elif field.unique:
+                    keys.append("UK")
+                if target and not field.many_to_many:
+                    keys.append("FK")
+                if not field.many_to_many:
+                    diagram.append(f"        {kind} {field.column} {', '.join(keys)}".rstrip())
                 dictionary.append(f"| {field.name} | {kind} | {field.null} | {field.unique} | {target} |")
             diagram.extend(["    }", *edges])
         diagram.append("```")

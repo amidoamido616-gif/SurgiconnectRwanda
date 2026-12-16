@@ -55,6 +55,11 @@ export default function MapView({
     for (const h of rows) {
       const node = document.createElement("a");
       node.href = "#facility-" + h.id;
+      if (location.hash === "#workspace")
+        node.addEventListener("click", (e) => {
+          e.preventDefault();
+          document.getElementById("facility-" + h.id)?.scrollIntoView();
+        });
       node.textContent =
         h.name + " · " + h.district + " — " + h.services.join(", ");
       group.addLayer(

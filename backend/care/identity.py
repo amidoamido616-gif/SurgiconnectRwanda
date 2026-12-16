@@ -1,3 +1,4 @@
+from . import contracts as docs
 import base64
 import binascii
 import io
@@ -81,6 +82,7 @@ def challenge(user):
     return Response({"challenge": user.challenge, "role": user.role, "detail": "Check your email for a six-digit code."})
 
 
+@docs.extend_schema(methods=["GET"], responses={200:docs.array(docs.fields("id:integer name"))})
 @api_view(["GET"])
 @permission_classes([AllowAny])
 @throttle_classes([AuthThrottle])
@@ -88,6 +90,7 @@ def facilities(request):
     return Response(list(m.Hospital.objects.filter(active=True).order_by("name").values("id", "name")))
 
 
+@docs.extend_schema(methods=["POST"], request=dict, responses={200:docs.fields("detail challenge role")})
 @api_view(["POST"])
 @permission_classes([AllowAny])
 @throttle_classes([AuthThrottle])
@@ -113,8 +116,20 @@ def register(request):
         require_role(actor, [R.ADMIN])
         flow.require(role == R.PATIENT and actor.hospital_id, "Only assisted patient registration is available.")
     hospital = actor.hospital if actor else facility(data)
+    if actor and data.get("channel") == "in_person":
+        evidence = text(data,"reference",80)
+        user = m.User(username="assisted-"+uuid.uuid4().hex,role=R.PATIENT,hospital=hospital,
+            first_name=text(data,"first_name",75),last_name=text(data,"last_name",74),
+            enrollment=enrollment.encode({"evidence":evidence}),state="assisted",is_active=False,
+            patient_code=uuid.uuid4())
+        user.set_unusable_password()
+        user.save()
+        flow.audit(actor,"assisted_intake",user)
+        return Response({"detail":f"Assisted ID {user.patient_code}. No online sign-in. Give the ID privately to the patient."})
     user = new_user(data, role, hospital, "verification")
-    if detailed and not (actor and not data.get("intake") and user.email):
+    if actor and data.get("channel") == "sms":
+        user.enrollment = enrollment.encode({"channel":"sms","phone":enrollment.phone(data.get("phone"))})
+    elif detailed and not (actor and not data.get("intake") and user.email):
         user.enrollment = enrollment.intake(data, role)
     if not user.email and enrollment.profile(user).get("channel") != "sms":
         raise ValidationError("Provide an email address or select phone verification.")
@@ -128,6 +143,7 @@ def register(request):
     return result
 
 
+@docs.extend_schema(methods=["POST"], request=dict, responses={200:docs.fields("detail state patient_code")})
 @api_view(["POST"])
 @permission_classes([AllowAny])
 @throttle_classes([AuthThrottle])
@@ -198,6 +214,8 @@ def invite(user, actor):
     flow.audit(actor, "invitation_sent", user)
 
 
+@docs.extend_schema(methods=["GET"], responses={200:docs.fields("count:integer next previous results:array summary:object")})
+@docs.extend_schema(methods=["POST"], request=dict, responses={200:docs.MESSAGE})
 @api_view(["GET", "POST"])
 @transaction.atomic
 def manage(request):
@@ -221,7 +239,9 @@ def manage(request):
         counts["total"] = users.count()
         counts["active"] = users.filter(is_active=True).count()
         users = users.filter(Q(username__icontains=term) | Q(first_name__icontains=term) | Q(last_name__icontains=term))
-        if params.get("role"):
+        if params.get("role")=="surgeon":
+            users=users.filter(role=R.DOCTOR,doctor__isnull=False)
+        elif params.get("role"):
             users = users.filter(role=params["role"])
         if params.get("state"):
             users = users.filter(is_active=True) if params["state"] == "active" else users.filter(state=params["state"])
@@ -244,7 +264,15 @@ def manage(request):
         account = m.User.objects.select_for_update().filter(username=text(data, "username", 150), hospital=actor.hospital, is_active=True,
                                         role=R.PATIENT if op == "link" else R.DOCTOR).first()
         from .security import eligible
-        flow.require(eligible(account), "No eligible local account.")
+        if op=="link" and not account:
+            try:
+                code = uuid.UUID(data.get("username",""))
+            except ValueError:
+                code = None
+            if code:
+                account=m.User.objects.select_for_update().filter(hospital=actor.hospital,role=R.PATIENT,
+                    patient_code=code,state="assisted").first()
+        flow.require(eligible(account) or (op=="link" and account and account.state=="assisted"), "No eligible local account.")
         if op == "link":
             flow.require(not record.user_id and not m.Patient.objects.filter(user=account).exists(), "Already linked.")
             proof = text(data, "reference", 40)
@@ -325,6 +353,7 @@ def manage(request):
     return Response({"detail": "Account updated."})
 
 
+@docs.extend_schema(methods=["POST"], request=dict, responses={200:docs.PROFILE})
 @api_view(["POST"])
 def picture(request):
     try:

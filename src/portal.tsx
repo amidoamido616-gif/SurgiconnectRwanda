@@ -1,12 +1,3 @@
-import {PatientSignup} from "./PatientSignup";
-const Care=lazy(()=>import("./Care"));
-import { lazy, Suspense } from "react";
-const Management = lazy(() =>
-  import("./Identity").then((m) => ({ default: m.Management })),
-);
-const Registration = lazy(() =>
-  import("./Identity").then((m) => ({ default: m.Registration })),
-);
 import { Shell, translated } from "./Shell";
 import {
   Dialog,
@@ -29,7 +20,14 @@ import {
   Network,
   ClipboardCheck,
 } from "lucide-react";
-import { useEffect, useState, type FormEvent, type ReactNode } from "react";
+import {
+  lazy,
+  Suspense,
+  useEffect,
+  useState,
+  type FormEvent,
+  type ReactNode,
+} from "react";
 import {
   Activity,
   Bell,
@@ -64,6 +62,18 @@ import {
 } from "./api";
 import "./portal.css";
 
+const PatientSignup = lazy(() =>
+  import("./PatientSignup").then((m) => ({ default: m.PatientSignup })),
+);
+const NetworkMap = lazy(() => import("./NetworkMap"));
+const Care = lazy(() => import("./Care"));
+const Management = lazy(() =>
+  import("./Identity").then((m) => ({ default: m.Management })),
+);
+const Registration = lazy(() =>
+  import("./Identity").then((m) => ({ default: m.Registration })),
+);
+
 const roles: Record<string, string> = {
   super_admin: "Super administrator",
   center: "Health Center",
@@ -75,7 +85,8 @@ const roles: Record<string, string> = {
   patient: "Patient",
 };
 const titles: Record<string, string> = {
-  care:"Care and communication",
+  network: "National hospital map",
+  care: "Care and communication",
   overview: "Dashboard",
   "system-health": "System health",
   registry: "Facility verification",
@@ -103,11 +114,12 @@ const titles: Record<string, string> = {
   departments: "Departments",
 };
 const access: Record<string, string[]> = {
-  super_admin: ["identity", "notifications"],
+  super_admin: ["identity", "hospitals", "notifications"],
   referral_officer: ["overview", "assessments", "hospitals", "notifications"],
   center: ["overview", "assessments", "hospitals", "notifications"],
   ministry: [
     "reports",
+    "network",
     "registry",
     "system-health",
     "support",
@@ -225,7 +237,7 @@ const columns: Record<string, string[]> = {
     "district",
     "hospital",
   ],
-  notifications: ["id","event", "message", "created_at", "read"],
+  notifications: ["id", "event", "message", "created_at", "read"],
 };
 const statuses = [
   "waiting",
@@ -396,6 +408,15 @@ const edits: Record<string, { roles: string[]; fields: Field[] }> = {
   equipment: { roles: ["ministry"], fields: [field("name")] },
 };
 
+const crudModules = new Set([
+  "rooms",
+  "departments",
+  "resources",
+  "equipment",
+  "specialties",
+  "procedures",
+]);
+
 function actions(
   module: string,
   row: Entry,
@@ -415,7 +436,7 @@ function actions(
   const view = (label: string, route: string) =>
     result.push({ label, path: path + route + "/", inspect: true });
   if (module === "registry" && status === "pending") {
-    view("Registration details","application");
+    view("Registration details", "application");
     post("Approve institution", "verify", { decision: "approve" }, [
       field("code"),
     ]);
@@ -491,7 +512,8 @@ function actions(
     post("Approve", "review", { approve: true });
     post("Reject", "review", { approve: false });
   }
-  if(module==="notifications"&&row.read===true)post("Mark unread","mark_unread");
+  if (module === "notifications" && row.read === true)
+    post("Mark unread", "mark_unread");
   if (module === "notifications" && row.read === false)
     post("Mark read", "mark_read");
 
@@ -502,17 +524,7 @@ function actions(
     !["waiting", "appointments", "referrals", "assessments"].includes(module)
   )
     result.push({ label: "Edit", path, method: "PATCH", fields: edit.fields });
-  if (
-    edit?.roles.includes(role) &&
-    [
-      "rooms",
-      "departments",
-      "resources",
-      "equipment",
-      "specialties",
-      "procedures",
-    ].includes(module)
-  )
+  if (edit?.roles.includes(role) && crudModules.has(module))
     result.push({ label: "Delete", path, method: "DELETE" });
   return result;
 }
@@ -607,15 +619,31 @@ export function Portal({ mode, brand }: { mode: string; brand: ReactNode }) {
   const [visible, reveal] = useState(false);
   const [strength, score] = useState(0);
   const [reset, setReset] = useState(mode === "#forgot");
+  const [recovery, setRecovery] = useState("");
   const [enrollment, setEnrollment] = useState("");
-  useEffect(()=>{
-    if(localStorage.getItem("sc-remember")==="1"&&!mode.startsWith("#reset")&&!mode.startsWith("#register")&&!mode.startsWith("#verify")&&mode!=="#forgot"){
-      let live=true
-      setBusy(true)
-      request<Session>("auth/resume/",undefined,"POST",{}).then(v=>{if(live)logged(v)}).catch(()=>localStorage.removeItem("sc-remember")).finally(()=>{if(live)setBusy(false)})
-      return ()=>{live=false}
+  useEffect(() => {
+    if (
+      localStorage.getItem("sc-remember") === "1" &&
+      !mode.startsWith("#reset") &&
+      !mode.startsWith("#register") &&
+      !mode.startsWith("#verify") &&
+      mode !== "#forgot"
+    ) {
+      let live = true;
+      setBusy(true);
+      request<Session>("auth/resume/", undefined, "POST", {})
+        .then((v) => {
+          if (live) logged(v);
+        })
+        .catch(() => localStorage.removeItem("sc-remember"))
+        .finally(() => {
+          if (live) setBusy(false);
+        });
+      return () => {
+        live = false;
+      };
     }
-  },[]);
+  }, []);
   useEffect(() => {
     request<Directory>("public/")
       .then(setDirectory)
@@ -627,7 +655,7 @@ export function Portal({ mode, brand }: { mode: string; brand: ReactNode }) {
     const timer = setTimeout(
       () => {
         request<{ access: string; refresh: string }>(
-          session.refresh==="cookie"?"auth/resume/":"auth/refresh/",
+          session.refresh === "cookie" ? "auth/resume/" : "auth/refresh/",
           undefined,
           "POST",
           { refresh: session.refresh },
@@ -684,7 +712,8 @@ export function Portal({ mode, brand }: { mode: string; brand: ReactNode }) {
           verification: "registry",
         } as Record<string, string>
       )[selected] || selected;
-    if(value.refresh==="cookie")localStorage.setItem("sc-remember","1");else localStorage.removeItem("sc-remember");
+    if (value.refresh === "cookie") localStorage.setItem("sc-remember", "1");
+    else localStorage.removeItem("sc-remember");
     setSession(value);
     setModule(
       access[value.user.role].includes(wanted)
@@ -701,7 +730,10 @@ export function Portal({ mode, brand }: { mode: string; brand: ReactNode }) {
     const data = Object.fromEntries(new FormData(event.currentTarget));
     if (mode.startsWith("#reset/")) {
       const [, purpose, token] = mode.split("/");
-      if(data.password!==data.confirm){setError("Passwords must match.");return}
+      if (data.password !== data.confirm) {
+        setError("Passwords must match.");
+        return;
+      }
       const body = { ...data, purpose, token };
       void perform(
         () =>
@@ -722,9 +754,15 @@ export function Portal({ mode, brand }: { mode: string; brand: ReactNode }) {
     } else if (reset) {
       void perform(
         () =>
-          request<{ detail: string }>("auth/reset/", undefined, "POST", data),
+          request<{ detail: string; challenge: string }>(
+            "auth/reset/",
+            undefined,
+            "POST",
+            data,
+          ),
         (res) => {
           setNotice(res.detail);
+          setRecovery(res.challenge);
           setReset(false);
         },
       );
@@ -743,8 +781,16 @@ export function Portal({ mode, brand }: { mode: string; brand: ReactNode }) {
         logged,
       );
   }
-  if(mode==="#register/patient"&&!session)return <PatientSignup logged={logged} brand={brand}/>;
-  if (!session&&(mode.startsWith("#register/") || mode.startsWith("#verify/")))
+  if (mode === "#register/patient" && !session)
+    return (
+      <Suspense fallback={<div className="skeleton" />}>
+        <PatientSignup demo={!!directory?.demo} logged={logged} brand={brand} />
+      </Suspense>
+    );
+  if (
+    !session &&
+    (mode.startsWith("#register/") || mode.startsWith("#verify/"))
+  )
     return <Registration key={mode} mode={mode} brand={brand} />;
   if (!session) {
     const accountLink = mode.startsWith("#reset/");
@@ -825,7 +871,50 @@ export function Portal({ mode, brand }: { mode: string; brand: ReactNode }) {
                 {notice}
               </p>
             )}
-            <form className="form-stack" onSubmit={submit}>
+            {recovery && !accountLink && (
+              <form
+                className="form-stack"
+                onSubmit={(e) => {
+                  e.preventDefault();
+                  const code = new FormData(e.currentTarget).get("code");
+                  void perform(
+                    () =>
+                      request<{ token: string }>(
+                        "auth/recovery-code/",
+                        undefined,
+                        "POST",
+                        { challenge: recovery, code },
+                      ),
+                    (r) => {
+                      setRecovery("");
+                      location.hash = "reset/password/" + r.token;
+                    },
+                  );
+                }}
+              >
+                <label>
+                  Phone recovery code
+                  <input
+                    name="code"
+                    autoComplete="one-time-code"
+                    inputMode="numeric"
+                    pattern="[0-9]{6}"
+                    required
+                  />
+                </label>
+                <button disabled={busy} className="btn outline">
+                  Verify reset code
+                </button>
+                <button type="button" onClick={() => setRecovery("")}>
+                  Back to sign in
+                </button>
+              </form>
+            )}
+            <form
+              className="form-stack"
+              hidden={!!recovery && !accountLink}
+              onSubmit={submit}
+            >
               {!accountLink && (
                 <label>
                   {t("Username|Izina ry’ukoresha|Identifiant|Jina la mtumiaji")}
@@ -860,8 +949,23 @@ export function Portal({ mode, brand }: { mode: string; brand: ReactNode }) {
                   />
                 </label>
               )}
-              {!accountLink&&!reset&&<label><input type="checkbox" name="remember"/> Remember me on this private device for up to 8 hours</label>}
-              {accountLink&&<label>Confirm password<input type={visible?"text":"password"} name="confirm" required autoComplete="new-password"/></label>}
+              {!accountLink && !reset && (
+                <label>
+                  <input type="checkbox" name="remember" /> Remember me on this
+                  private device for up to 8 hours
+                </label>
+              )}
+              {accountLink && (
+                <label>
+                  Confirm password
+                  <input
+                    type={visible ? "text" : "password"}
+                    name="confirm"
+                    required
+                    autoComplete="new-password"
+                  />
+                </label>
+              )}
               {accountLink && (
                 <label>
                   Password strength estimate
@@ -929,7 +1033,7 @@ export function Portal({ mode, brand }: { mode: string; brand: ReactNode }) {
                   : accountLink
                     ? "Save password"
                     : reset
-                      ? "Send reset link"
+                      ? "Send recovery instructions"
                       : t("Sign in|Injira|Connexion|Ingia")}
               </button>
               {!accountLink && (
@@ -950,16 +1054,21 @@ export function Portal({ mode, brand }: { mode: string; brand: ReactNode }) {
                 </button>
               )}
             </form>
-            {!accountLink && !reset && (
+            {!accountLink && !reset && !recovery && (
               <div className="form-stack">
                 {patient ? (
                   <a className="btn outline" href="/#register/patient">
                     Create patient account
                   </a>
                 ) : mode === "#login/doctor" ? (
-                  <><a className="btn outline" href="/#register/surgeon">Apply as a surgeon</a><a className="btn outline" href="/#register/doctor">
-                    Apply as a doctor
-                  </a></>
+                  <>
+                    <a className="btn outline" href="/#register/surgeon">
+                      Apply as a surgeon
+                    </a>
+                    <a className="btn outline" href="/#register/doctor">
+                      Apply as a doctor
+                    </a>
+                  </>
                 ) : mode === "#login/hospital" ? (
                   <a className="btn outline" href="/#register/facility">
                     Register a hospital
@@ -969,7 +1078,7 @@ export function Portal({ mode, brand }: { mode: string; brand: ReactNode }) {
                 )}
               </div>
             )}
-            {!accountLink && directory?.demo && (
+            {!accountLink && !recovery && directory?.demo && (
               <div className="demo-options">
                 <h2>Explore with fictional data</h2>
                 {Object.entries(roles)
@@ -1018,7 +1127,11 @@ export function Portal({ mode, brand }: { mode: string; brand: ReactNode }) {
       brand={brand}
       session={session}
       module={module}
-      role={session.user.role==="doctor"&&session.user.profession==="doctor"?"Doctor":roles[session.user.role]}
+      role={
+        session.user.role === "doctor" && session.user.profession === "doctor"
+          ? "Doctor"
+          : roles[session.user.role]
+      }
       updateUser={(user) =>
         setSession((prev) => (prev ? { ...prev, user } : null))
       }
@@ -1063,7 +1176,15 @@ export function Portal({ mode, brand }: { mode: string; brand: ReactNode }) {
           {error}
         </p>
       )}
-      {module==="care"?<Suspense fallback={<p role="status">Loading care records…</p>}><Care session={session}/></Suspense>:module === "identity" ? (
+      {module === "network" ? (
+        <Suspense fallback={<div className="skeleton" />}>
+          <NetworkMap />
+        </Suspense>
+      ) : module === "care" ? (
+        <Suspense fallback={<p role="status">Loading care records…</p>}>
+          <Care session={session} />
+        </Suspense>
+      ) : module === "identity" ? (
         <Suspense fallback={<p role="status">Loading accounts…</p>}>
           <Management session={session} />
         </Suspense>
@@ -1153,6 +1274,12 @@ function Overview({
 }) {
   const t = useText();
   const [retry, again] = useState(0);
+  useEffect(() => {
+    const timer = setInterval(() => {
+      if (!document.hidden) again((n) => n + 1);
+    }, 30000);
+    return () => clearInterval(timer);
+  }, []);
   const [pages, set] = useState<Record<string, Page>>({});
   const [next, upcoming] = useState<Entry[]>([]);
   const [error, fail] = useState(false);
@@ -1234,14 +1361,6 @@ function Overview({
     );
   if (!Object.keys(pages).length)
     return <div className="skeleton" aria-label="Loading overview" />;
-  const stages = [
-    "pending",
-    "waiting",
-    "scheduled",
-    "confirmed",
-    "in_progress",
-    "completed",
-  ];
   return (
     <>
       <h2 className="summary-heading">
@@ -1352,7 +1471,13 @@ function Overview({
               )}
             </p>
           )}
-<button className="btn outline" onClick={()=>open("care")}>Care team, documents and hospital options</button><Suspense fallback={<div className="skeleton"/>}><Care session={session} compact/></Suspense>          <button className="btn solid" onClick={() => open("appointments")}>
+          <button className="btn outline" onClick={() => open("care")}>
+            Care team, documents and hospital options
+          </button>
+          <Suspense fallback={<div className="skeleton" />}>
+            <Care session={session} compact />
+          </Suspense>{" "}
+          <button className="btn solid" onClick={() => open("appointments")}>
             {t(
               "Review appointments|Reba gahunda|Voir les rendez-vous|Angalia miadi",
             )}
@@ -1758,6 +1883,25 @@ function Records({ module, session }: { module: string; session: Session }) {
       current = false;
     };
   }, [module, session.access, index, query, sort, status, refresh]);
+  async function openRecord(row: Entry, action?: Operation) {
+    if (pending) return;
+    setPending(true);
+    setError("");
+    try {
+      const current = await request<Entry>(
+        module + "/" + row.id + "/",
+        session.access,
+      );
+      if (action) {
+        confirmAction(false);
+        setActive({ action, row: current });
+      } else view(current);
+    } catch (e) {
+      setError((e as Error).message);
+    } finally {
+      setPending(false);
+    }
+  }
   async function execute(op: Operation, values?: Record<string, unknown>) {
     if (pending) return;
     setPending(true);
@@ -1765,7 +1909,7 @@ function Records({ module, session }: { module: string; session: Session }) {
     try {
       if (op.inspect) {
         const value = await request<unknown[]>(op.path, session.access);
-        setInspection(Array.isArray(value)?value:[value]);
+        setInspection(Array.isArray(value) ? value : [value]);
       } else {
         await request(
           op.path,
@@ -1773,7 +1917,25 @@ function Records({ module, session }: { module: string; session: Session }) {
           op.method || "POST",
           op.method === "DELETE" ? undefined : { ...op.data, ...values },
         );
-        toast(op.label + " · Saved");
+        if (crudModules.has(module)) {
+          toast(
+            op.method === "DELETE"
+              ? "Record deleted."
+              : op.method === "PATCH"
+                ? "Record updated."
+                : "Record created.",
+          );
+          if (op.method === "DELETE" && page?.results.length === 1 && index > 1)
+            setIndex(index - 1);
+          if (!op.method) {
+            setIndex(1);
+            setQuery("");
+            setSort("-id");
+            const search =
+              document.querySelector<HTMLInputElement>("#record-search");
+            if (search) search.value = "";
+          }
+        } else toast(op.label + " · Saved");
         window.dispatchEvent(new Event("records-changed"));
         confirmAction(false);
         setActive(null);
@@ -1942,7 +2104,7 @@ function Records({ module, session }: { module: string; session: Session }) {
               });
             }}
           >
-            Add record
+            {crudModules.has(module) ? "Create record" : "Add record"}
           </button>
         )}
       </div>
@@ -1983,6 +2145,9 @@ function Records({ module, session }: { module: string; session: Session }) {
             {active.row && (
               <dl className="facts">
                 {[
+                  "name",
+                  "kind",
+                  "equipment_name",
                   "procedure_name",
                   "hospital_name",
                   "start",
@@ -2232,15 +2397,40 @@ function Records({ module, session }: { module: string; session: Session }) {
                       )}
                     </td>
                   ))}
-                  <td>
-                    <button
-                      className="btn outline small"
-                      disabled={pending}
-                      onClick={() => select(row)}
-                    >
-                      {t("Actions|Ibikorwa|Actions|Vitendo")}
-                      <ChevronDown size={14} />
-                    </button>
+                  <td data-label="Actions">
+                    {crudModules.has(module) ? (
+                      <div className="crud-actions">
+                        <button
+                          className="btn outline small"
+                          disabled={pending}
+                          onClick={() => void openRecord(row)}
+                        >
+                          {t("View|Reba|Voir|Tazama")}
+                        </button>
+                        {actions(module, row, session.user).map((op) => (
+                          <button
+                            key={op.label}
+                            className="btn outline small"
+                            data-method={op.method}
+                            disabled={pending}
+                            onClick={() => void openRecord(row, op)}
+                          >
+                            {op.method === "DELETE"
+                              ? t("Delete|Siba|Supprimer|Futa")
+                              : t("Edit|Hindura|Modifier|Hariri")}
+                          </button>
+                        ))}
+                      </div>
+                    ) : (
+                      <button
+                        className="btn outline small"
+                        disabled={pending}
+                        onClick={() => select(row)}
+                      >
+                        {t("Actions|Ibikorwa|Actions|Vitendo")}
+                        <ChevronDown size={14} />
+                      </button>
+                    )}
                   </td>
                 </tr>
               ))}

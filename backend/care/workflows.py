@@ -60,8 +60,8 @@ def match(wait):
     for hospital in hospitals:
         surgeons = m.Doctor.objects.filter(user__hospital=hospital, user__is_active=True, specialty=procedure.specialty, available=True)
         rooms = m.Room.objects.filter(hospital=hospital, available=True)
-        from .security import eligible
-        valid = [d.pk for d in surgeons.select_related("user__hospital") if eligible(d.user)]
+        from .security import surgical_provider
+        valid = [d.pk for d in surgeons.select_related("user__hospital") if surgical_provider(d.user)]
         surgeons = surgeons.filter(pk__in=valid)
         if valid and rooms.exists() and resources_fit(hospital, procedure):
             slots = m.Slot.objects.filter(
@@ -87,8 +87,8 @@ def place(wait, room, surgeon, start, end, actor, *, existing=None, campaign=Non
             "The hospital no longer supports this specialty.")
     require(wait.hospital.active and wait.ready, "The hospital and patient must be available.")
     require(room.available and room.hospital_id == wait.hospital_id, "Choose an available room at this hospital.")
-    from .security import eligible
-    require(surgeon.available and eligible(surgeon.user) and surgeon.user.hospital_id == wait.hospital_id
+    from .security import surgical_provider
+    require(surgeon.available and surgical_provider(surgeon.user) and surgeon.user.hospital_id == wait.hospital_id
             and surgeon.specialty_id == wait.procedure.specialty_id, "Choose an available surgeon with the required specialty.")
     require(resources_fit(wait.hospital, wait.procedure), "Required surgical resources are unavailable.")
     active = m.Appointment.objects.filter(status__in=m.ACTIVE).exclude(pk=existing.pk if existing else None)
@@ -157,6 +157,8 @@ def update_appointment(appointment, actor, operation, data):
         require(appt.start > timezone.now(), "The appointment has already started.")
     if operation in ("start", "complete"):
         clinician(actor, appt.hospital_id)
+        if appt.surgeon.user_id != actor.pk:
+            raise PermissionDenied("Only the assigned surgeon may record the operation.")
         require(appt.start <= timezone.now(), "The appointment has not started yet.")
     if target:
         appt.status = target

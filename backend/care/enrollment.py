@@ -1,3 +1,4 @@
+from . import contracts as docs
 import json
 import re
 import tempfile
@@ -23,6 +24,7 @@ def geography():
     return json.loads(Path(__file__).with_name("registry-addresses.json").read_text())
 
 
+@docs.extend_schema(methods=["GET"], responses={200:docs.array({"type":"string"})})
 @api_view(["GET"])
 @permission_classes([AllowAny])
 def locations(request):

@@ -87,6 +87,11 @@ class Scoped(viewsets.ModelViewSet):
         try:
             with transaction.atomic():
                 obj = self.get_object()
+                # Django would silently remove many-to-many links on deletion.
+                if isinstance(obj, m.Equipment) and obj.procedure_set.exists():
+                    raise ValidationError({"detail": "This equipment is required by a procedure."})
+                if isinstance(obj, m.Specialty) and obj.hospital_set.exists():
+                    raise ValidationError({"detail": "This specialty is listed by a hospital."})
                 flow.audit(request.user, "deleted", obj)
                 obj.delete()
         except IntegrityError as exc:
@@ -118,6 +123,8 @@ class Scoped(viewsets.ModelViewSet):
 
 class Hospitals(Scoped):
     def get_queryset(self):
+        if getattr(self.request.user, "role", None)==m.Role.SUPER:
+            return self.queryset.all()
         if getattr(self.request.user, "role", None) in (m.Role.CENTER,m.Role.OFFICER):
             return self.queryset.filter(active=True).exclude(pk=self.request.user.hospital_id)
         return super().get_queryset()
@@ -126,6 +133,7 @@ class Hospitals(Scoped):
     serializer_class = serializer(m.Hospital, ["id", "name", "province", "district", "description", "public", "active", "specialties"])
     staff_scope = "id"
     writers = (m.Role.MINISTRY, m.Role.ADMIN)
+    readable = (*STAFF,m.Role.MINISTRY,m.Role.SUPER)
     search_fields = ("name", "district", "province")
     exact_filters = ("province",)
 
@@ -160,6 +168,7 @@ class Equipment(Catalog):
 
 
 class Departments(Scoped):
+    search_fields = ("name",)
     queryset = m.Department.objects.all()
     serializer_class = serializer(m.Department, ["id", "hospital", "name"])
     writers = (m.Role.ADMIN,)
@@ -199,7 +208,8 @@ class Doctors(Scoped):
 
     def prepare(self, data, instance):
         user = data.get("user", instance.user if instance else None)
-        flow.require(user and user.is_active and user.hospital_id == self.request.user.hospital_id and user.role == m.Role.DOCTOR,
+        from .security import surgical_provider
+        flow.require(user and surgical_provider(user) and user.hospital_id == self.request.user.hospital_id and user.role == m.Role.DOCTOR,
                      "Select a surgeon account at your hospital.")
         flow.require(instance is None or user.pk == instance.user_id, "The linked surgeon account cannot be replaced.")
         return {}

@@ -1,0 +1,9 @@
+*.sqlite3*
+**/__pycache__
+*.pyc
+.env*
+*.pem
+*.key
+*.dump
+backups
+*.log
