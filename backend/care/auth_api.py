@@ -1,0 +1,184 @@
+from drf_spectacular.utils import extend_schema, inline_serializer
+import time
+
+import pyotp
+from django.conf import settings
+from django.contrib.auth import authenticate
+from django.contrib.auth.password_validation import validate_password
+from django.contrib.auth.tokens import default_token_generator
+from django.core import signing
+from django.core.exceptions import ValidationError as DjangoValidationError
+from django.core.mail import send_mail
+from django.utils.html import format_html
+from django.db import transaction
+from django.utils import timezone
+from rest_framework import serializers
+from rest_framework.decorators import api_view, permission_classes, throttle_classes
+from rest_framework.exceptions import AuthenticationFailed, ValidationError
+from rest_framework.permissions import AllowAny
+from rest_framework.response import Response
+from rest_framework.throttling import ScopedRateThrottle
+from rest_framework_simplejwt.token_blacklist.models import OutstandingToken
+from rest_framework_simplejwt.tokens import RefreshToken, TokenError
+
+from . import models as m, workflows as flow
+
+
+class AuthThrottle(ScopedRateThrottle):
+    def allow_request(self, request, view):
+        view.throttle_scope = "auth"
+        return super().allow_request(request, view)
+
+
+def user_info(user):
+    return {"id": user.pk, "username": user.username, "role": user.role, "hospital": user.hospital_id, "language": user.language}
+
+
+def send_account_link(user, purpose):
+    token = signing.dumps({"id": user.pk, "proof": default_token_generator.make_token(user)}, salt=purpose)
+    if not settings.DEMO:
+        link = f"{settings.PORTAL_URL}/#reset/{purpose}/{token}"
+        label = "Activate account" if purpose == "activation" else "Reset password"
+        html = format_html(
+            '<div style="font-family:Arial,sans-serif;max-width:540px;margin:auto;color:#082F49">'
+            '<h1 style="padding:20px;background:#082F49;color:white;font-size:22px">SurgiConnect Rwanda</h1>'
+            '<h2>{}</h2><p>Use the secure link below to continue. Keep this email private.</p>'
+            '<p><a style="display:inline-block;padding:14px;background:#087580;color:white;border-radius:8px" href="{}">{}</a></p>'
+            '<p>If you did not request access, contact your institution through its usual channels.</p></div>',
+            label, link, label)
+        send_mail("SurgiConnect Rwanda | " + label,
+                  f"{label} using your private link: {link}\nDo not forward this email.",
+                  settings.DEFAULT_FROM_EMAIL, [user.email], html_message=html)
+    return token
+
+
+
+profile_schema = inline_serializer(name="AccountProfile",fields={
+    "id":serializers.IntegerField(), "username":serializers.CharField(), "language":serializers.CharField(),
+    "hospital":serializers.IntegerField(allow_null=True), "role":serializers.CharField()})
+tokens_schema = inline_serializer(name="LoginResult",fields={
+    "user":profile_schema, "access":serializers.CharField(), "refresh":serializers.CharField()})
+message_schema = inline_serializer(name="AccountResponse",fields={"detail":serializers.CharField(required=False),
+    "secret":serializers.CharField(required=False)})
+
+@extend_schema(request=inline_serializer(name="LoginInput",fields={"username":serializers.CharField(required=True), "password":serializers.CharField(required=True), "otp":serializers.CharField(required=False)}), responses=tokens_schema)
+@api_view(["POST"])
+@permission_classes([AllowAny])
+@throttle_classes([AuthThrottle])
+def login(request):
+    username = serializers.CharField(max_length=150).run_validation(request.data.get("username"))
+    password = serializers.CharField(max_length=256, trim_whitespace=False).run_validation(request.data.get("password"))
+    user = authenticate(request, username=username, password=password)
+    if not user:
+        raise AuthenticationFailed("The username or password is incorrect.")
+    if user.role != m.Role.PATIENT:
+        otp = str(request.data.get("otp", ""))
+        with transaction.atomic():
+            user = m.User.objects.select_for_update().get(pk=user.pk)
+            if not user.is_active or not user.check_password(password):
+                raise AuthenticationFailed("The username or password is incorrect.")
+            step = int(time.time()) // 30
+            totp = pyotp.TOTP(user.totp_secret) if user.totp_secret else None
+            if not totp or len(otp) != 6 or not totp.verify(otp) or step <= user.totp_last_step:
+                raise AuthenticationFailed("Enter a current, unused authenticator code.")
+            user.totp_last_step = step
+            user.save(update_fields=["totp_last_step"])
+    token = RefreshToken.for_user(user)
+    flow.audit(user, "login", user)
+    return Response({"access": str(token.access_token), "refresh": str(token), "user": user_info(user)})
+
+
+@extend_schema(request=inline_serializer(name="LogoutInput",fields={"refresh":serializers.CharField(required=True)}), responses={204:None})
+@api_view(["POST"])
+@throttle_classes([AuthThrottle])
+def logout(request):
+    try:
+        token = RefreshToken(request.data.get("refresh"))
+        if str(token["user_id"]) == str(request.user.pk):
+            token.blacklist()
+    except TokenError:
+        pass
+    flow.audit(request.user, "logout", request.user)
+    return Response(status=204)
+
+
+@extend_schema(request=inline_serializer(name="ProfileInput",fields={"language":serializers.CharField(required=True)}), responses=profile_schema)
+@api_view(["GET", "PATCH"])
+def profile(request):
+    if request.method == "PATCH":
+        language = serializers.ChoiceField(choices=["en", "rw", "fr"]).run_validation(request.data.get("language"))
+        request.user.language = language
+        request.user.save(update_fields=["language"])
+    return Response(user_info(request.user))
+
+
+@extend_schema(request=inline_serializer(name="RequestResetInput",fields={"username":serializers.CharField(required=True)}), responses=message_schema)
+@api_view(["POST"])
+@permission_classes([AllowAny])
+@throttle_classes([AuthThrottle])
+def request_reset(request):
+    username = str(request.data.get("username", ""))[:150]
+    user = m.User.objects.filter(username=username, is_active=True).exclude(email="").first()
+    if user:
+        send_account_link(user, "password")
+    return Response({"detail": "If the account is eligible, a reset link will be sent to its registered email."})
+
+
+@extend_schema(request=inline_serializer(name="CompleteResetInput",fields={"purpose":serializers.CharField(required=True), "token":serializers.CharField(required=True), "password":serializers.CharField(required=False), "otp":serializers.CharField(required=False), "enroll":serializers.BooleanField(required=False)}), responses=message_schema)
+@api_view(["POST"])
+@permission_classes([AllowAny])
+@throttle_classes([AuthThrottle])
+def complete_reset(request):
+    kind = serializers.ChoiceField(choices=["activation", "password"]).run_validation(request.data.get("purpose"))
+    token = serializers.CharField(max_length=512).run_validation(request.data.get("token"))
+    try:
+        payload = signing.loads(token, salt=kind, max_age=settings.PASSWORD_RESET_TIMEOUT)
+    except signing.BadSignature as exc:
+        raise ValidationError({"detail": "The account link is invalid or expired."}) from exc
+    with transaction.atomic():
+        user = m.User.objects.select_for_update().filter(pk=payload["id"]).first()
+        if not user or not default_token_generator.check_token(user, payload["proof"]) or (kind == "activation") == user.is_active:
+            raise ValidationError({"detail": "The account link is invalid or expired."})
+        if kind == "activation" and user.role != m.Role.PATIENT:
+            secret = signing.dumps({"id": user.pk, "p": payload["proof"]}, salt="totp-enrollment")
+            # Derive a separate, stable enrollment key from a signed activation proof.
+            import base64
+            import hashlib
+            totp_key = base64.b32encode(hashlib.sha256(secret.split(":")[0].encode() + settings.SECRET_KEY.encode()).digest()[:20]).decode()
+            if request.data.get("enroll") is True:
+                return Response({"secret": totp_key, "uri": pyotp.TOTP(totp_key).provisioning_uri(user.username, issuer_name="SurgiConnect Rwanda")})
+            flow.require(pyotp.TOTP(totp_key).verify(str(request.data.get("otp", ""))), "Enter the code from your authenticator.")
+            user.totp_secret = totp_key
+            user.totp_last_step = int(time.time()) // 30
+        password = serializers.CharField(max_length=256, trim_whitespace=False).run_validation(request.data.get("password"))
+        try:
+            validate_password(password, user)
+        except DjangoValidationError as exc:
+            raise ValidationError({"password": exc.messages}) from exc
+        user.set_password(password)
+        user.is_active = True
+        user.save()
+        for old_token in OutstandingToken.objects.filter(user=user, expires_at__gt=timezone.now()):
+            try:
+                RefreshToken(old_token.token).blacklist()
+            except TokenError:
+                pass
+        flow.audit(user, kind, user)
+    return Response({"detail": "Account access updated."})
+
+
+@extend_schema(exclude=True)
+@api_view(["POST"])
+@permission_classes([AllowAny])
+@throttle_classes([AuthThrottle])
+def demo_login(request):
+    if not settings.DEMO:
+        from rest_framework.exceptions import NotFound
+        raise NotFound()
+    role = serializers.ChoiceField(choices=m.Role.values).run_validation(request.data.get("role"))
+    user = m.User.objects.filter(username=f"demo-{role}", role=role, is_active=True).first()
+    if user is None:
+        raise AuthenticationFailed("Run the demo seed command before opening a demo account.")
+    token = RefreshToken.for_user(user)
+    flow.audit(user, "demo_login", user)
+    return Response({"access": str(token.access_token), "refresh": str(token), "user": user_info(user)})

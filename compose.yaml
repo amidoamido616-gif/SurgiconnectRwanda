@@ -1,0 +1,33 @@
+services:
+  db:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_USER: surgiconnect
+      POSTGRES_DB: surgiconnect
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-fictional-demo-only}
+    healthcheck:
+      test: [CMD-SHELL, "pg_isready -U surgiconnect"]
+      interval: 3s
+      timeout: 4s
+      retries: 20
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+  api:
+    build: backend
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      DEMO_MODE: "1"
+      POSTGRES_HOST: db
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-fictional-demo-only}
+      ALLOWED_HOSTS: localhost,127.0.0.1,api
+    command: ["sh", "-c", "python manage.py migrate --run-syncdb && python manage.py seed_demo && exec gunicorn config.wsgi --bind 0.0.0.0:8000 --workers 2"]
+  web:
+    build: .
+    depends_on:
+      - api
+    ports:
+      - "127.0.0.1:8080:80"
+volumes:
+  postgres_data:

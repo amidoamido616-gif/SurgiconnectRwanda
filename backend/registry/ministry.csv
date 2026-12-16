@@ -1,0 +1,58 @@
+province,name,category,district,sector,cell
+Kigali,Kacyiru District Hospital,District Hospital,Gasabo,Kacyiru,Kibaza
+Kigali,Kibagabaga Level Two Teaching Hospital,Level Two Teaching Hospital,Gasabo,Kimironko,Kibagabaga
+Kigali,Kigali Mental Health Referral Center,Specialized Hospital,Gasabo,Kinyinya,Murama
+Kigali,King Faisal Hospital,Teaching Hospital,Gasabo,Kacyiru,Kamatamu
+Kigali,Ndera Neuropsychiatric Hospital,Teaching Hospital,Gasabo,Ndera,Kibenga
+Kigali,Inkurunziza Orthopedic Specialized Hospital,Specialized hospital,Kicukiro,Gikondo,Kanserege
+Kigali,Masaka District Hospital,District Hospital,Kicukiro,Masaka,Cyimo
+Kigali,Rwanda Military Referral and Teaching Hospital,Teaching Hospital,Kicukiro,Nyarugunga,Kamashashi
+Kigali,Kigali University Teaching Hospital (CHUK),University Teaching Hospital,Nyarugenge,Nyarugenge,Kiyovu
+Kigali,Muhima District Hospital,District Hospital,Nyarugenge,Muhima,Amahoro
+Kigali,Nyarugenge District Hospital,District Hospital,Nyarugenge,Nyamirambo,Cyivugiza
+Eastern,Nyamata Level Two Teaching Hospital,Level Two Teaching Hospital,Bugesera,Nyamata,Kayumba
+Eastern,Rilima Orthopedic Specialized Hospital,Specialized Hospital,Bugesera,Rilima,Kimaranzara
+Eastern,Kiziguro District Hospital,District Hospital,Gatsibo,Kiziguro,Agakomeye
+Eastern,Ngarama District Hospital,District Hospital,Gatsibo,Ngarama,Ngarama
+Eastern,Gahini District Hospital,District Hospital,Kayonza,Gahini,Urugarama
+Eastern,Rwinkwavu District Hospital,District Hospital,Kayonza,Rwinkwavu,Nkondo
+Eastern,Kirehe District Hospital,District Hospital,Kirehe,Kirehe,Gahama
+Eastern,Kibungo Level Two Teaching Hospital,Level Two Teaching Hospital,Ngoma,Kibungo,Karenge
+Eastern,Gatunda District Hospital,District Hospital,Nyagatare,Gatunda,Nyamikamba
+Eastern,Nyagatare District Hospital,District Hospital,Nyagatare,Nyagatare,Nyagatare
+Eastern,Rwamagana Level Two Teaching Hospital,Level Two Teaching Hospital,Rwamagana,Kigabiro,Nyagasenyi
+Northern,Butaro Level Two Teaching Hospital,Level Two Teaching Hospital,Burera,Butaro,Rusumo
+Northern,Gatonde District Hospital,District Hospital,Gakenke,Mugunga,Gahinga
+Northern,Nemba District Hospital,District Hospital,Gakenke,Nemba,Mucaca
+Northern,Ruli District Hospital,District Hospital,Gakenke,Ruli,Ruli
+Northern,Byumba Level Two Teaching Hospital,Level Two Teaching Hospital,Gicumbi,Byumba,Nyarutarama
+Northern,Ruhengeri Level Two Teaching Hospital,Level Two Teaching Hospital,Musanze,Muhoza,Kigombe
+Northern,Kinihira Provincial Hospital,Provincial Hospital,Rulindo,Kinihira,Butunzi
+Northern,Rutongo District Hospital,District Hospital,Rulindo,Ngoma,Mugote
+Southern,Gakoma District Hospital,District Hospital,Gisagara,Mamba,Mamba
+Southern,Kibilizi District Hospital,District Hospital,Gisagara,Kibirizi,Kibirizi
+Southern,Butare University Teaching Hospital (CHUB),University Teaching Hospital,Huye,Ngoma,Butare
+Southern,Huye Isange Rehabilitation Center,Specialized Hospital,Huye,Ngoma,Butare
+Southern,Kabutare District Hospital,District Hospital,Huye,Ngoma,Butare
+Southern,Remera-Rukoma District Hospital,District Hospital,Kamonyi,Rukoma,Remera
+Southern,Kabgayi Level Two Teaching Hospital,Level Two Teaching Hospital,Muhanga,Nyamabuye,Gahogo
+Southern,Nyabikenke District Hospital,District Hospital,Muhanga,Kiyumba,Ruhina
+Southern,Kaduha District Hospital,District Hospital,Nyamagabe,Kaduha,Kavumu
+Southern,Kigeme District Hospital,District Hospital,Nyamagabe,Gasaka,Kigeme
+Southern,HVP Gatagara Specialized Orthopedic & Rehabilitation Hospital,Specialized Hospital,Nyanza,Mukingo,Gatagara
+Southern,Nyanza District Hospital,District Hospital,Nyanza,Busasamana,Nyanza
+Southern,Munini District Hospital,District Hospital,Nyaruguru,Munini,Ngarurira
+Southern,Gitwe District Hospital,District Hospital,Ruhango,Bweramana,Murama
+Southern,Ruhango Provincial Hospital,Provincial Hospital,Ruhango,Kinazi,Burima
+Western,Kibuye Referral Hospital,Referral Hospital,Karongi,Bwishyura,Kibuye
+Western,Kirinda District Hospital,District Hospital,Karongi,Murambi,Shyembe
+Western,Mugonero District Hospital,District Hospital,Karongi,Gishyita,Ngoma
+Western,Kabaya District Hospital,District Hospital,Ngororero,Kabaya,Kabaya
+Western,Muhororo District Hospital,District Hospital,Ngororero,Gatumba,Kamasiga
+Western,Shyira District Hospital,District Hospital,Nyabihu,Shyira,Kanyamitana
+Western,Bushenge Provincial Hospital,Provincial Hospital,Nyamasheke,Bushenge,Kagatamu
+Western,Kibogora Level Two Teaching Hospital,Level Two Teaching Hospital,Nyamasheke,Kanjongo,Kibogora
+Western,Gisenyi District Hospital,District Hospital,Rubavu,Gisenyi,Nengo
+Western,Gihundwe District Hospital,District Hospital,Rusizi,Kamembe,Gihundwe
+Western,Mibilizi District Hospital,District Hospital,Rusizi,Gashongo,Karemereye
+Western,Murunda District Hospital,District Hospital,Rutsiro,Murunda,Mburamazi

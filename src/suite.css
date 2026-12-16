@@ -1,0 +1,305 @@
+﻿.suite-access {
+  padding-top: 34px;
+}
+.suite-access h2 {
+  font-size: 1.22rem;
+  margin: 0 0 16px;
+  color: var(--navy);
+}
+.suite-links,
+.suite-board,
+.studio .suite-filter {
+  display: grid;
+  gap: 14px;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+}
+.suite-links a,
+.studio .metrics .card {
+  --tone: #275ec2;
+}
+:is(.suite-links a, .studio .metrics .card):nth-child(5n + 2) {
+  --tone: #7548ad;
+}
+:is(.suite-links a, .studio .metrics .card):nth-child(5n + 3) {
+  --tone: #087f8c;
+}
+:is(.suite-links a, .studio .metrics .card):nth-child(5n + 4) {
+  --tone: #bd435b;
+}
+:is(.suite-links a, .studio .metrics .card):nth-child(5n + 5) {
+  --tone: #087755;
+}
+.suite-links a,
+.studio .suite-filter,
+.studio .analysis-panel.card {
+  background: var(--surface);
+  border: 1px solid var(--edge);
+  box-shadow: 0 3px 10px #173b6709;
+  border-radius: 10px;
+  min-width: 0;
+}
+.suite-links a {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 12px 3px;
+  align-items: center;
+  padding: 16px;
+  color: var(--ink);
+  text-decoration: none;
+  font-size: 0.91rem;
+  font-weight: 700;
+  transition:
+    transform 0.18s,
+    border-color 0.18s;
+}
+.suite-links i {
+  grid-column: 1/-1;
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  border-radius: 12px;
+}
+.suite-links i,
+.studio .metrics .card :is(.metric-icon, svg) {
+  background: color-mix(in srgb, var(--tone) 10%, var(--surface));
+  color: var(--tone);
+}
+.suite-links a > svg {
+  color: var(--secondary);
+}
+.suite-links a:hover,
+.suite-links a:focus-visible {
+  border-color: var(--tone);
+  transform: translateY(-2px);
+}
+main:not(:has(.suite-access)) > .suite-links {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  margin-top: 24px;
+}
+.studio .desk-main {
+  padding-inline: clamp(14px, 2vw, 30px);
+}
+.studio .welcome {
+  padding: 18px 22px;
+  border-radius: 10px;
+  background: linear-gradient(110deg, #082f49, #115885);
+}
+.studio .welcome h1 {
+  font-size: clamp(1.24rem, 2vw, 1.65rem);
+}
+.studio .rail button {
+  border-radius: 7px;
+}
+.studio .desk-main .metrics {
+  gap: 12px;
+  margin: 12px 0;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 155px), 1fr));
+}
+.studio .metrics .card {
+  padding: 14px;
+  gap: 5px;
+  border-radius: 9px;
+  border-top: 3px solid var(--tone);
+  grid-template-columns: minmax(0, 1fr) auto;
+}
+.studio .metrics .card strong,
+.studio .metrics .card strong span {
+  color: var(--tone);
+  font-size: 1.55rem;
+  overflow-wrap: anywhere;
+}
+.studio .metrics .card strong:has(+ span) {
+  grid-column: 1/-1;
+  padding-right: 38px;
+}
+.studio .metrics .card > span {
+  grid-column: 1/-1;
+  color: var(--copy);
+  font-size: 0.83rem;
+}
+.studio .metrics .card :is(.metric-icon, svg) {
+  border-radius: 9px;
+}
+.studio .metrics .metric-icon svg {
+  background: none;
+}
+.studio form.suite-filter {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 145px), 1fr));
+  padding: 15px;
+  align-items: end;
+  gap: 10px;
+  border-top: 3px solid #3376bb;
+}
+.studio .suite-filter :is(input, select, label) {
+  width: 100%;
+  min-width: 0;
+  font-size: 0.84rem;
+}
+.studio .suite-filter :is(input, select, button) {
+  height: 42px;
+  border-radius: 7px;
+}
+.suite-board {
+  margin: 14px 0;
+  align-items: stretch;
+}
+.studio .analysis-panel.card {
+  grid-column: span 2;
+  padding: 0 14px 12px;
+  overflow: hidden;
+  font-size: 0.81rem;
+}
+.studio .analysis-panel:first-child {
+  grid-column: span 4;
+}
+.analysis-panel header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  background: var(--paper);
+  margin: 0 -14px 10px;
+  padding: 6px 14px;
+  border-bottom: 1px solid var(--edge);
+  min-height: 52px;
+}
+.studio .analysis-panel header h3 {
+  font-size: 0.9rem;
+  margin: 0;
+  color: var(--navy);
+}
+.analysis-panel header button {
+  padding: 8px;
+  color: var(--accent);
+  background: var(--surface);
+  border: 1px solid var(--edge);
+  border-radius: 6px;
+  font-weight: 600;
+}
+.analysis-scroll {
+  max-height: 223px;
+  overflow: auto;
+  font-variant-numeric: tabular-nums;
+}
+.studio .analysis-scroll table {
+  width: 100%;
+  min-width: 0;
+  border-collapse: collapse;
+}
+.studio .analysis-scroll :is(th, td) {
+  text-align: right;
+  padding: 9px;
+  font-size: 0.81rem;
+  white-space: normal;
+}
+.studio .analysis-scroll th:first-child {
+  text-align: left;
+}
+.studio .analysis-scroll thead th {
+  position: sticky;
+  top: 0;
+  background: #554890;
+  color: white;
+}
+.studio .analysis-scroll tbody th {
+  font-weight: 500;
+  color: var(--ink);
+  background: transparent;
+}
+.analysis-scroll tr:nth-child(even) {
+  background: var(--paper);
+}
+.distribution {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(100px, 42%);
+  align-items: center;
+}
+.ring-key,
+.rank {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 7px 0;
+  color: var(--copy);
+}
+.ring-key i {
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  flex: none;
+}
+.ring-key b,
+.rank b {
+  margin-left: auto;
+  color: var(--ink);
+}
+.rank span {
+  width: 40%;
+  overflow-wrap: anywhere;
+}
+.rank div {
+  flex: 1;
+  background: var(--edge);
+  border-radius: 4px;
+}
+.rank i {
+  display: block;
+  height: 11px;
+  border-radius: 4px;
+}
+.rank b {
+  min-width: 30px;
+  text-align: right;
+}
+[data-mode="dark"] .studio .metrics .card strong,
+[data-mode="dark"] .studio .metrics .card strong span,
+[data-mode="dark"] .suite-links i,
+[data-mode="dark"] .studio .metrics .card svg {
+  color: color-mix(in srgb, var(--tone), white 58%);
+}
+@media (max-width: 1350px) {
+  .studio .analysis-panel.card {
+    grid-column: span 3;
+  }
+}
+@media (max-width: 1100px) {
+  .suite-links {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+@media (max-width: 900px) {
+  .studio .analysis-panel.card {
+    grid-column: 1/-1;
+  }
+}
+@media (max-width: 610px) {
+  .suite-links,
+  main > .suite-links.suite-links.suite-links {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px;
+  }
+  .suite-links a {
+    padding: 12px;
+    overflow-wrap: anywhere;
+  }
+  .studio .desk-main .metrics {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px;
+  }
+  .studio .metrics .card {
+    padding: 10px;
+  }
+  .distribution {
+    grid-template-columns: 1fr;
+  }
+  .studio .welcome {
+    padding: 14px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .suite-links a:hover {
+    transform: none;
+  }
+}
