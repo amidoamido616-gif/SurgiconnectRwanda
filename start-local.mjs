@@ -1,4 +1,4 @@
-﻿import {spawn} from 'node:child_process'
+﻿import {spawn,spawnSync} from 'node:child_process'
 import {existsSync} from 'node:fs'
 import {resolve} from 'node:path'
 import {setTimeout as wait} from 'node:timers/promises'
@@ -20,7 +20,13 @@ function launch(program,args,env=process.env){
 process.on('exit',()=>running.forEach(p=>p.kill()))
 process.on('SIGINT',()=>process.exit(0))
 if(!await ready('http://127.0.0.1:8000/api/v1/public/',true)){
- launch(existsSync(python)?python:'python',['backend/manage.py','runserver','127.0.0.1:8000','--noreload'],{...process.env,DEMO_MODE:'1',USE_SQLITE:'1',PYTHONPATH:[resolve('.venv/django-runtime'),resolve('.venv/checks')].join(';')})
+ const executable=existsSync(python)?python:'python'
+ const env={...process.env,DEMO_MODE:'1',USE_SQLITE:'1',LOCAL_MAIL_PREVIEW:'1',PORTAL_URL:url,PYTHONPATH:[resolve('.venv/django-runtime'),resolve('.venv/checks')].join(';')}
+ for(const args of [['migrate','--noinput'],['seed_demo']]){
+   const result=spawnSync(executable,['backend/manage.py',...args],{stdio:'inherit',env,windowsHide:true})
+   if(result.status!==0)process.exit(1)
+ }
+ launch(executable,['backend/manage.py','runserver','127.0.0.1:8000','--noreload'],env)
 }
 if(!await ready(url))launch(process.execPath,['node_modules/vite/bin/vite.js','--host','127.0.0.1','--port','5173','--strictPort'])
 for(let i=0;i<60;i++){

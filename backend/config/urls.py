@@ -3,7 +3,8 @@ from drf_spectacular.views import SpectacularAPIView
 from rest_framework.routers import DefaultRouter
 from rest_framework_simplejwt.views import TokenRefreshView
 
-from care import extensions, api, auth_api, reports
+from care.security import AccountRefresh
+from care import identity, extensions, api, auth_api, reports
 
 router = DefaultRouter()
 for prefix, view in [
@@ -19,10 +20,16 @@ for prefix, view in [
 
 
 class Refresh(TokenRefreshView):
+    serializer_class = AccountRefresh
     throttle_classes = [auth_api.AuthThrottle]
 
 
 endpoints = [
+    path("auth/register/", identity.register),
+    path("auth/facilities/", identity.facilities),
+    path("auth/verify/", identity.verify),
+    path("auth/picture/", identity.picture),
+    path("identity/", identity.manage),
     path("public/", reports.directory),
     path("reports/", reports.report),
     path("auth/login/", auth_api.login),

@@ -1,5 +1,4 @@
 from django.core.exceptions import ValidationError as DjangoValidationError
-from django.contrib.auth.password_validation import validate_password
 from django.db import IntegrityError, transaction
 from django.db.models import Q
 from django.utils import timezone
@@ -45,6 +44,15 @@ class Scoped(viewsets.ModelViewSet):
             qs = qs.none()
         elif user.role != m.Role.MINISTRY and not self.global_catalog:
             qs = qs.filter(**{self.staff_scope: user.hospital_id}) if user.hospital_id else qs.none()
+        if user.role == m.Role.DOCTOR:
+            if qs.model == m.Patient:
+                qs = qs.filter(assigned_doctor__user=user)
+            elif qs.model == m.Waiting:
+                qs = qs.filter(Q(patient__assigned_doctor__user=user) | Q(referral__clinician=user, referral__status="approved")).distinct()
+            elif qs.model == m.Appointment:
+                qs = qs.filter(Q(surgeon__user=user) | Q(waiting__patient__assigned_doctor__user=user))
+            elif qs.model == m.Replacement:
+                qs = qs.filter(waiting__patient__assigned_doctor__user=user)
         for field in self.exact_filters:
             value = self.request.query_params.get(field)
             if value:
@@ -53,6 +61,12 @@ class Scoped(viewsets.ModelViewSet):
                 except (DjangoValidationError, ValueError) as exc:
                     raise ValidationError({field: "Invalid filter."}) from exc
         return qs
+
+    def retrieve(self, request, *args, **kwargs):
+        obj = self.get_object()
+        if isinstance(obj, (m.Patient, m.Waiting, m.Appointment, m.Referral, m.Replacement)):
+            flow.audit(request.user, "clinical_read", obj)
+        return Response(self.get_serializer(obj).data)
 
     def check_writer(self):
         if self.request.user.role not in self.writers:
@@ -104,7 +118,7 @@ class Scoped(viewsets.ModelViewSet):
 
 class Hospitals(Scoped):
     def get_queryset(self):
-        if getattr(self.request.user, "role", None) == m.Role.CENTER:
+        if getattr(self.request.user, "role", None) in (m.Role.CENTER,m.Role.OFFICER):
             return self.queryset.filter(active=True).exclude(pk=self.request.user.hospital_id)
         return super().get_queryset()
 
@@ -185,37 +199,17 @@ class Doctors(Scoped):
 
     def prepare(self, data, instance):
         user = data.get("user", instance.user if instance else None)
-        flow.require(user and user.hospital_id == self.request.user.hospital_id and user.role == m.Role.DOCTOR,
+        flow.require(user and user.is_active and user.hospital_id == self.request.user.hospital_id and user.role == m.Role.DOCTOR,
                      "Select a surgeon account at your hospital.")
         flow.require(instance is None or user.pk == instance.user_id, "The linked surgeon account cannot be replaced.")
         return {}
 
 
 class AccountSerializer(serializers.ModelSerializer):
-    password = serializers.CharField(write_only=True, required=False, trim_whitespace=False)
-    enable = serializers.BooleanField(write_only=True, required=False, default=False)
-
     class Meta:
         model = m.User
-        fields = ["id", "username", "first_name", "last_name", "email", "role", "hospital", "language", "is_active", "password", "enable"]
-        read_only_fields = ["is_active"]
-        extra_kwargs = {"email": {"required": True, "allow_blank": False}}
-
-    def create(self, validated_data):
-        enable = validated_data.pop("enable", False)
-        password = validated_data.pop("password", None)
-        user = m.User(**validated_data, is_active=enable)
-        if enable:
-            user.set_password(password)
-        else:
-            user.set_unusable_password()
-        user.save()
-        return user
-
-    def update(self, instance, validated_data):
-        validated_data.pop("enable", None)
-        validated_data.pop("password", None)
-        return super().update(instance, validated_data)
+        fields = ["id", "username", "first_name", "last_name", "email", "role", "hospital", "language", "is_active"]
+        read_only_fields = fields
 
 
 class Accounts(Scoped):
@@ -224,41 +218,13 @@ class Accounts(Scoped):
     readable = writers = (m.Role.MINISTRY, m.Role.ADMIN)
     search_fields = ("username", "first_name", "last_name")
 
-    def prepare(self, data, instance):
-        super().prepare(data, instance)
-        actor = self.request.user
-        role = data.get("role", instance.role if instance else m.Role.PATIENT)
-        hospital = data.get("hospital", instance.hospital if instance else None)
-        flow.require(role not in (*STAFF, m.Role.CENTER) or hospital, "Hospital roles require a hospital.")
-        if actor.role == m.Role.ADMIN and (role not in (m.Role.DOCTOR, m.Role.COORDINATOR, m.Role.PATIENT)
-                or not hospital or hospital.pk != actor.hospital_id
-                or instance and instance.role not in (m.Role.DOCTOR, m.Role.COORDINATOR, m.Role.PATIENT)):
-            raise PermissionDenied()
-        if instance and set(data) & {"password", "enable"}:
-            raise ValidationError({"detail": "Use account activation or password reset."})
-        if instance and (role != instance.role or hospital != instance.hospital) and (
-            m.Doctor.objects.filter(user=instance).exists() or m.Patient.objects.filter(user=instance).exists()
-        ):
-            raise ValidationError({"detail": "Unlink the clinical profile before changing account scope."})
-        if data.get("enable"):
-            flow.require(role == m.Role.PATIENT and data.get("password"), "Staff accounts require activation and MFA enrollment.")
-            try:
-                validate_password(data["password"], m.User(username=data["username"], email=data["email"]))
-            except DjangoValidationError as exc:
-                raise ValidationError({"password": exc.messages}) from exc
-        return {}
+    http_method_names = ["get", "head", "options"]
 
-    @action(detail=True, methods=["post"])
-    def activation(self, request, pk=None):
-        self.check_writer()
-        account = self.get_object()
-        if request.user.role == m.Role.ADMIN and account.role not in (m.Role.DOCTOR, m.Role.COORDINATOR, m.Role.PATIENT):
-            raise PermissionDenied()
-        flow.require(not account.is_active, "This account is already active.")
-        from .auth_api import send_account_link
-        send_account_link(account, "activation")
-        flow.audit(request.user, "activation_sent", account)
-        return Response({"detail": "Activation requested."})
+    def get_queryset(self):
+        qs = super().get_queryset()
+        if self.request.user.role == m.Role.ADMIN:
+            return qs.filter(role__in=[m.Role.DOCTOR, m.Role.CENTER, m.Role.OFFICER, m.Role.COORDINATOR])
+        return qs.exclude(role=m.Role.SUPER)
 
 
 class Patients(Scoped):
@@ -274,6 +240,8 @@ class Patients(Scoped):
         super().prepare(data, instance)
         doctor = data.get("assigned_doctor", instance.assigned_doctor if instance else None)
         account = data.get("user", instance.user if instance else None)
+        if not instance and account:
+            raise PermissionDenied("Only an authorized administrator may link a verified patient.")
         permitted = self.request.user.hospital_id
         birth = data.get("date_of_birth")
         flow.require(not birth or birth <= timezone.localdate(), "Date of birth cannot be in the future.")
@@ -316,6 +284,11 @@ class ReviewSerializer(serializers.Serializer):
     reason = serializers.CharField(max_length=250)
 
 
+def clinical_wait(user, wait):
+    return (m.Patient.objects.filter(pk=wait.patient_id, assigned_doctor__user=user).exists()
+            or m.Referral.objects.filter(waiting=wait, clinician=user, status="approved").exists())
+
+
 class Waiting(Scoped):
     queryset = m.Waiting.objects.select_related("patient", "procedure", "hospital")
     serializer_class = WaitingSerializer
@@ -334,6 +307,8 @@ class Waiting(Scoped):
         super().prepare(data, instance)
         if instance:
             raise ValidationError({"detail": "Use clinical review to update priority or readiness."})
+        if not m.Patient.objects.filter(pk=data["patient"].pk, assigned_doctor__user=self.request.user).exists():
+            raise PermissionDenied()
         flow.require(data["patient"].hospital_id == self.request.user.hospital_id, "Select a patient registered at your hospital.")
         return {"priority_approved_by": self.request.user, "ready": False}
 
@@ -409,6 +384,8 @@ class Appointments(Scoped):
         form.is_valid(raise_exception=True)
         flow.require("waiting" in form.validated_data, "A waiting-list record is required.")
         data = form.validated_data
+        if request.user.role == m.Role.DOCTOR and not clinical_wait(request.user, data["waiting"]):
+            raise PermissionDenied()
         flow.require(data["waiting"].hospital_id == request.user.hospital_id, "Select a waiting-list record at your hospital.")
         try:
             obj = flow.schedule(actor=request.user, **data)
@@ -487,6 +464,15 @@ class Replacements(Scoped):
         return Response(self.get_serializer(obj).data)
 
 
+def triage_doctor(hospital):
+    from django.conf import settings
+    if not settings.DEMO:
+        return None
+    doctors = list(m.User.objects.filter(hospital=hospital, role=m.Role.DOCTOR,
+                                         is_active=True, doctor__available=True).order_by("pk")[:2])
+    return doctors[0] if len(doctors) == 1 else None
+
+
 class Referrals(Scoped):
     queryset = m.Referral.objects.select_related("source", "destination", "waiting__procedure")
     serializer_class = serializer(m.Referral, ["id", "waiting", "source", "source_name", "destination", "destination_name",
@@ -501,18 +487,24 @@ class Referrals(Scoped):
     def get_queryset(self):
         user = self.request.user
         if user.is_authenticated and user.role in STAFF and user.hospital_id:
-            return self.queryset.filter(Q(source_id=user.hospital_id) | Q(destination_id=user.hospital_id))
+            qs = self.queryset.filter(Q(source_id=user.hospital_id) | Q(destination_id=user.hospital_id))
+            if user.role == m.Role.DOCTOR:
+                qs = qs.filter(Q(waiting__patient__assigned_doctor__user=user) | Q(clinician=user))
+            return qs
         qs = super().get_queryset()
         return qs.filter(status="approved") if user.is_authenticated and user.role == m.Role.PATIENT else qs
 
     def prepare(self, data, instance):
         wait = m.Waiting.objects.select_for_update().get(pk=data["waiting"].pk)
         user = self.request.user
+        if user.role == m.Role.DOCTOR and not clinical_wait(user, wait):
+            raise PermissionDenied()
         flow.require(wait.hospital_id == user.hospital_id and wait.status in (m.Status.WAITING, m.Status.REFERRED),
                      "Select an approved waiting-list record at your hospital.")
         flow.require(data["destination"].pk != wait.hospital_id and
                      any(item["id"] == data["destination"].pk for item in flow.match(wait)), "Select an eligible receiving hospital.")
-        return {"source_id": wait.hospital_id, "requester": user}
+        return {"source_id": wait.hospital_id, "requester": user,
+                "clinician": triage_doctor(data["destination"])}
 
     def update(self, request, *args, **kwargs):
         raise PermissionDenied("Use referral review.")

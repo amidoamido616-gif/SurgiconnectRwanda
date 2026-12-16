@@ -34,6 +34,9 @@ import "@fontsource-variable/plus-jakarta-sans";
 import "./style.css";
 import "./design.css";
 import "./suite.css";
+import "./styles/navigation.css";
+import { BrowserRouter } from "react-router-dom";
+import { SiteHeader } from "./components/layout/SiteHeader";
 import {
   Appearance,
   useText,
@@ -64,7 +67,8 @@ import {
   ShieldPlus,
   ArrowUpRight,
 } from "lucide-react";
-import { request, type Directory } from "./api";
+import { loadHomeDirectory, useSamples } from "./services/homeDirectory";
+import { type Directory } from "./api";
 const Portal = lazy(() =>
   import("./portal").then((m) => ({ default: m.Portal })),
 );
@@ -121,7 +125,7 @@ function Landing() {
     [denied, deny] = useState(false);
   const load = () => {
     set(undefined);
-    request<Directory>("public/")
+    loadHomeDirectory()
       .then(set)
       .catch(() => set(null));
   };
@@ -192,15 +196,6 @@ function Landing() {
     contact,
   ];
   const toggle = (s: string) => show(panel === s ? "" : s);
-  const links = [
-    "home",
-    "search",
-    "services",
-    "how",
-    "faq",
-    "about",
-    "contact",
-  ];
   const sign = t("Sign In|Injira|Connexion|Ingia");
   const logins = (
     <div className="pop">
@@ -210,6 +205,8 @@ function Landing() {
         t("Doctor|Muganga|Médecin|Daktari"),
         t("Health Center|Ikigo nderabuzima|Centre de santé|Kituo cha afya"),
         ministry,
+        "Referral officer",
+        "Super administrator",
         t("Coordinator|Umuhuzabikorwa|Coordinateur|Mratibu"),
       ].map((r, i) => (
         <a
@@ -220,6 +217,8 @@ function Landing() {
               "/doctor/login",
               "/health-center/login",
               "/ministry/login",
+              "/referral-officer/login",
+              "/super-admin/login",
               "/coordinator/login",
             ][i]
           }
@@ -266,6 +265,9 @@ function Landing() {
       Stethoscope,
     ],
   ] as const;
+  const demoLabel = t(
+    "Synthetic demo data|Amakuru y’icyitegererezo|Données fictives|Data ya mfano",
+  );
   const clear = () => {
     P("");
     D("");
@@ -351,48 +353,11 @@ function Landing() {
           )}
         </div>
       </div>
-      <header className="header">
-        <div className="wrap nav">
-          <Brand />
-          <nav className={"navlinks " + (panel === "nav" ? "expanded" : "")}>
-            {links.map((id, i) => (
-              <a
-                key={id}
-                className={
-                  (location.hash || "#home") === "#" + id ? "home-link" : ""
-                }
-                href={id === "search" ? "/hospitals" : "#" + id}
-              >
-                {nav[i]}
-              </a>
-            ))}
-            <div className="mobileOnly">{logins}</div>
-          </nav>
-          <div className="nav-actions">
-            <button
-              className="login"
-              aria-expanded={panel === "login"}
-              onClick={() => toggle("login")}
-            >
-              {sign}
-              <ChevronDown size={15} />
-            </button>
-            {panel === "login" && logins}
-            <a href="/patient/login" className="btn solid small">
-              <UserRound size={17} />
-              {patient}
-            </a>
-          </div>
-          <button
-            className="icon-btn mobile-menu"
-            aria-label="Menu"
-            aria-expanded={panel === "nav"}
-            onClick={() => toggle("nav")}
-          >
-            {panel === "nav" ? <X /> : <Menu />}
-          </button>
-        </div>
-      </header>
+      <SiteHeader
+        brand={<Brand />}
+        {...{ t, patient, sign, logins, panel, toggle }}
+        close={() => show("")}
+      />
       <main id="main">
         <section className="hero" id="home">
           <img src="/surgical-team.png" alt="" fetchPriority="high" />
@@ -469,10 +434,14 @@ function Landing() {
                 "Search surgical hospitals|Shaka ibitaro|Rechercher un hôpital|Tafuta hospitali",
               )}
             </span>
-            <a href="/hospitals">
-              {t("All filters|Amahitamo|Tous les filtres|Vichujio vyote")}
-              <ArrowRight size={16} />
-            </a>
+            {useSamples ? (
+              <small>{demoLabel}</small>
+            ) : (
+              <a href="/hospitals">
+                {t("All filters|Amahitamo|Tous les filtres|Vichujio vyote")}
+                <ArrowRight size={16} />
+              </a>
+            )}
           </div>
           {filters.map(([label, all, options, value, change, Icon]) => (
             <label key={label}>
@@ -509,7 +478,7 @@ function Landing() {
           </label>
           <button className="btn solid">
             <Search size={19} />
-            {t("Search|Shaka|Rechercher|Tafuta")}
+            {t("Search Hospitals|Shaka|Rechercher|Tafuta")}
           </button>
         </form>
 
@@ -607,12 +576,17 @@ function Landing() {
           <div className="wrap">
             <div className="section-title split">
               <h2>
-                {t(
-                  "Participating hospitals|Ibitaro bifatanyije|Hôpitaux participants|Hospitali zinazoshiriki",
-                )}
+                {useSamples
+                  ? demoLabel
+                  : t(
+                      "Participating hospitals|Ibitaro bifatanyije|Hôpitaux participants|Hospitali zinazoshiriki",
+                    )}
               </h2>
               <div className="actions">
-                <a href="/hospitals" className="btn outline small">
+                <a
+                  href={useSamples ? "#search" : "/hospitals"}
+                  className="btn outline small"
+                >
                   {find}
                 </a>
                 <button className="btn outline small" onClick={clear}>
@@ -710,13 +684,23 @@ function Landing() {
                         alt=""
                       />
                     )}
-                    <ShieldCheck />{" "}
-                    {t("Verified|Byemejwe|Vérifié|Imethibitishwa")} ·{" "}
-                    {h.category}
+                    {useSamples ? (
+                      demoLabel
+                    ) : (
+                      <>
+                        <ShieldCheck />{" "}
+                        {t("Verified|Byemejwe|Vérifié|Imethibitishwa")}
+                      </>
+                    )}{" "}
+                    · {h.category}
                     <h3>
-                      <a className="login" href={"/hospitals/" + h.slug}>
-                        {h.name} <ArrowRight size={16} />
-                      </a>
+                      {useSamples ? (
+                        h.name
+                      ) : (
+                        <a className="login" href={"/hospitals/" + h.slug}>
+                          {h.name} <ArrowRight size={16} />
+                        </a>
+                      )}
                     </h3>
                     <p>
                       {h.district}, {h.province}{" "}
@@ -731,17 +715,19 @@ function Landing() {
                       </summary>
                       {h.availability}
                     </details>
-                    <a
-                      className="login"
-                      href={
-                        "https://www.google.com/maps/dir/?api=1&destination=" +
-                        h.lat +
-                        "," +
-                        h.lng
-                      }
-                    >
-                      {t("Get Directions|Inzira|Itinéraire|Maelekezo")}
-                    </a>
+                    {!useSamples && (
+                      <a
+                        className="login"
+                        href={
+                          "https://www.google.com/maps/dir/?api=1&destination=" +
+                          h.lat +
+                          "," +
+                          h.lng
+                        }
+                      >
+                        {t("Get Directions|Inzira|Itinéraire|Maelekezo")}
+                      </a>
+                    )}
                   </article>
                 ))}
               </div>
@@ -1082,6 +1068,8 @@ function Workspaces({
       Building2,
       "Health center|Ikigo nderabuzima|Centre de santé|Kituo cha afya",
     ],
+    ["referral-officer", ClipboardList, "Referral officer"],
+    ["super-admin", ShieldCheck, "Super administrator"],
     ["coordinator", Network, "Coordinator|Umuhuzabikorwa|Coordinateur|Mratibu"],
     [
       "ministry",
@@ -1116,6 +1104,8 @@ function App() {
     hospital: "#login/hospital",
     doctor: "#login/doctor",
     "health-center": "#login/center",
+    "super-admin": "#login/super_admin",
+    "referral-officer": "#login/referral_officer",
     coordinator: "#login/coordinator",
     ministry: "#login/ministry",
   };
@@ -1145,7 +1135,7 @@ function App() {
     return () => window.removeEventListener("hashchange", change);
   }, [hash, role]);
   const portal =
-    /^#(forgot|login|reset|patient|referrals|appointments|workspace)(\/|$)/.test(
+    /^#(register|verify|forgot|login|reset|patient|referrals|appointments|workspace)(\/|$)/.test(
       hash,
     );
   useEffect(() => {
@@ -1215,9 +1205,12 @@ function App() {
     <Landing />
   );
 }
-createRoot(document.getElementById("root")!).render(
-  <Boundary>
-    <App />
-    <Utilities />
-  </Boundary>,
+export const root = createRoot(document.getElementById("root")!);
+root.render(
+  <BrowserRouter>
+    <Boundary>
+      <App />
+      <Utilities />
+    </Boundary>
+  </BrowserRouter>,
 );

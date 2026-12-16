@@ -21,6 +21,7 @@ from rest_framework.throttling import ScopedRateThrottle
 from rest_framework_simplejwt.token_blacklist.models import OutstandingToken
 from rest_framework_simplejwt.tokens import RefreshToken, TokenError
 
+from .security import seal, unseal, eligible
 from . import models as m, workflows as flow
 
 
@@ -31,12 +32,14 @@ class AuthThrottle(ScopedRateThrottle):
 
 
 def user_info(user):
-    return {"id": user.pk, "username": user.username, "role": user.role, "hospital": user.hospital_id, "language": user.language}
+    return {"full_name": user.get_full_name() or user.username, "avatar": user.avatar,
+            "verification": "Verified" if user.state == "active" else "Existing account",
+            "id": user.pk, "username": user.username, "role": user.role, "hospital": user.hospital_id, "language": user.language}
 
 
 def send_account_link(user, purpose):
     token = signing.dumps({"id": user.pk, "proof": default_token_generator.make_token(user)}, salt=purpose)
-    if not settings.DEMO:
+    if not settings.DEMO or settings.EMAIL_BACKEND.endswith(("locmem.EmailBackend", "filebased.EmailBackend")):
         link = f"{settings.PORTAL_URL}/#reset/{purpose}/{token}"
         label = "Activate account" if purpose == "activation" else "Reset password"
         html = format_html(
@@ -69,8 +72,12 @@ def login(request):
     username = serializers.CharField(max_length=150).run_validation(request.data.get("username"))
     password = serializers.CharField(max_length=256, trim_whitespace=False).run_validation(request.data.get("password"))
     user = authenticate(request, username=username, password=password)
-    if not user:
+    if not eligible(user):
+        m.Audit.objects.create(event="login_failed", target="session", actor=m.User.objects.filter(username=username).first())
         raise AuthenticationFailed("The username or password is incorrect.")
+    if request.data.get("workspace") and request.data["workspace"] != user.role:
+        from rest_framework.exceptions import PermissionDenied
+        raise PermissionDenied("Use the sign-in page for your assigned role.")
     if user.role != m.Role.PATIENT:
         otp = str(request.data.get("otp", ""))
         with transaction.atomic():
@@ -78,12 +85,14 @@ def login(request):
             if not user.is_active or not user.check_password(password):
                 raise AuthenticationFailed("The username or password is incorrect.")
             step = int(time.time()) // 30
-            totp = pyotp.TOTP(user.totp_secret) if user.totp_secret else None
-            if not totp or len(otp) != 6 or not totp.verify(otp) or step <= user.totp_last_step:
-                raise AuthenticationFailed("Enter a current, unused authenticator code.")
+            totp = pyotp.TOTP(unseal(user.totp_secret)) if user.totp_secret else None
+            if not totp or not otp.isascii() or not otp.isdigit() or len(otp) != 6 or not totp.verify(otp) or step <= user.totp_last_step:
+                flow.audit(user, "mfa_failed", user)
+                return Response({"detail": "Enter a current, unused authenticator code."}, status=401)
             user.totp_last_step = step
             user.save(update_fields=["totp_last_step"])
     token = RefreshToken.for_user(user)
+    token["version"] = user.session_version
     flow.audit(user, "login", user)
     return Response({"access": str(token.access_token), "refresh": str(token), "user": user_info(user)})
 
@@ -98,6 +107,8 @@ def logout(request):
             token.blacklist()
     except TokenError:
         pass
+    from django.db.models import F
+    m.User.objects.filter(pk=request.user.pk).update(session_version=F("session_version")+1)
     flow.audit(request.user, "logout", request.user)
     return Response(status=204)
 
@@ -120,7 +131,9 @@ def request_reset(request):
     username = str(request.data.get("username", ""))[:150]
     user = m.User.objects.filter(username=username, is_active=True).exclude(email="").first()
     if user:
-        send_account_link(user, "password")
+        from .identity import deliver
+        deliver(lambda: send_account_link(user, "password"))
+        flow.audit(None, "password_reset_requested", user)
     return Response({"detail": "If the account is eligible, a reset link will be sent to its registered email."})
 
 
@@ -139,6 +152,8 @@ def complete_reset(request):
         user = m.User.objects.select_for_update().filter(pk=payload["id"]).first()
         if not user or not default_token_generator.check_token(user, payload["proof"]) or (kind == "activation") == user.is_active:
             raise ValidationError({"detail": "The account link is invalid or expired."})
+        if kind == "activation" and user.state != "invited":
+            raise ValidationError({"detail": "An approved invitation is required."})
         if kind == "activation" and user.role != m.Role.PATIENT:
             secret = signing.dumps({"id": user.pk, "p": payload["proof"]}, salt="totp-enrollment")
             # Derive a separate, stable enrollment key from a signed activation proof.
@@ -148,7 +163,7 @@ def complete_reset(request):
             if request.data.get("enroll") is True:
                 return Response({"secret": totp_key, "uri": pyotp.TOTP(totp_key).provisioning_uri(user.username, issuer_name="SurgiConnect Rwanda")})
             flow.require(pyotp.TOTP(totp_key).verify(str(request.data.get("otp", ""))), "Enter the code from your authenticator.")
-            user.totp_secret = totp_key
+            user.totp_secret = seal(totp_key)
             user.totp_last_step = int(time.time()) // 30
         password = serializers.CharField(max_length=256, trim_whitespace=False).run_validation(request.data.get("password"))
         try:
@@ -157,6 +172,9 @@ def complete_reset(request):
             raise ValidationError({"password": exc.messages}) from exc
         user.set_password(password)
         user.is_active = True
+        if kind == "activation":
+            user.state = "active"
+        user.session_version += 1
         user.save()
         for old_token in OutstandingToken.objects.filter(user=user, expires_at__gt=timezone.now()):
             try:
@@ -177,8 +195,9 @@ def demo_login(request):
         raise NotFound()
     role = serializers.ChoiceField(choices=m.Role.values).run_validation(request.data.get("role"))
     user = m.User.objects.filter(username=f"demo-{role}", role=role, is_active=True).first()
-    if user is None:
+    if not eligible(user):
         raise AuthenticationFailed("Run the demo seed command before opening a demo account.")
     token = RefreshToken.for_user(user)
+    token["version"] = user.session_version
     flow.audit(user, "demo_login", user)
     return Response({"access": str(token.access_token), "refresh": str(token), "user": user_info(user)})

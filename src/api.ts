@@ -33,6 +33,9 @@ export type Session = {
   refresh: string;
   user: {
     id: number;
+    full_name?: string;
+    avatar?: string;
+    verification?: string;
     username: string;
     role: string;
     hospital: number | null;
@@ -60,6 +63,8 @@ export async function request<T>(
     ...(body === undefined ? {} : { body: JSON.stringify(body) }),
   });
   if (!response.ok) {
+    if (response.status === 403 && path === "auth/login/")
+      location.assign("/403");
     const payload = await response.json().catch(() => null);
     const message =
       payload?.detail ||

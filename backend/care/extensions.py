@@ -9,7 +9,7 @@ from rest_framework.permissions import AllowAny
 from rest_framework.response import Response
 from rest_framework.throttling import AnonRateThrottle
 from . import models as m, workflows as flow
-from .api import serializer
+from .api import serializer, triage_doctor
 
 
 class Registry(viewsets.ReadOnlyModelViewSet):
@@ -60,28 +60,27 @@ class Assessment(viewsets.ReadOnlyModelViewSet):
         qs=m.AssessmentReferral.objects.select_related("source","destination").order_by("-updated_at")
         if not getattr(user,"hospital_id",None):
             return qs.none()
-        if user.role==m.Role.CENTER:
+        if user.role in (m.Role.CENTER,m.Role.OFFICER):
             return qs.filter(source_id=user.hospital_id)
         if user.role==m.Role.DOCTOR:
-            return qs.filter(destination_id=user.hospital_id)
+            return qs.filter(destination_id=user.hospital_id, clinician=user)
         return qs.none()
 
     @transaction.atomic
     def create(self,request):
         user=request.user
-        if user.role!=m.Role.CENTER or not user.hospital_id or not user.hospital.active:
+        if user.role not in (m.Role.CENTER,m.Role.OFFICER) or not user.hospital_id or not user.hospital.active:
             raise PermissionDenied()
         target=serializers.PrimaryKeyRelatedField(queryset=m.Hospital.objects.filter(active=True).exclude(pk=user.hospital_id)).run_validation(request.data.get("destination"))
         ref=serializers.CharField(max_length=80).run_validation(request.data.get("patient_reference"))
         note=serializers.CharField(max_length=1600).run_validation(request.data.get("assessment"))
         try:
             item=m.AssessmentReferral.objects.create(source=user.hospital,requester=user,destination=target,
-                patient_reference=ref,assessment=note)
+                patient_reference=ref,assessment=note,clinician=triage_doctor(target))
         except IntegrityError as exc:
             raise ValidationError("An assessment is pending for this reference.") from exc
         flow.audit(user,"assessment_requested",item)
-        for doctor in target.user_set.filter(role=m.Role.DOCTOR,is_active=True):
-            flow.notify(doctor,"referral")
+        flow.notify(item.clinician,"referral")
         return Response(self.get_serializer(item).data,status=201)
 
     @action(detail=True,methods=["post"])

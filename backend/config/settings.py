@@ -28,10 +28,10 @@ DATABASES = {"default": {
     "PASSWORD": os.environ.get("POSTGRES_PASSWORD", ""),
     "HOST": os.environ.get("POSTGRES_HOST", "localhost"),
     "PORT": os.environ.get("POSTGRES_PORT", "5432"),
-    "OPTIONS": {"sslmode": os.environ.get("POSTGRES_SSLMODE", "prefer")},
+    "OPTIONS": {"sslmode": os.environ.get("POSTGRES_SSLMODE", "prefer" if DEMO else "verify-full")},
 }}
 if DEMO and os.environ.get("USE_SQLITE") == "1":
-    DATABASES["default"] = {"ENGINE": "django.db.backends.sqlite3", "NAME": BASE_DIR / "demo.sqlite3"}
+    DATABASES["default"] = {"ENGINE": "django.db.backends.sqlite3", "NAME": BASE_DIR / ("identity-demo.sqlite3" if os.getenv("IDENTITY_PREVIEW") == "1" else "demo.sqlite3")}
 AUTH_USER_MODEL = "care.User"
 AUTH_PASSWORD_VALIDATORS = [
     {"NAME": f"django.contrib.auth.password_validation.{validator}"}
@@ -47,7 +47,7 @@ SECURE_REFERRER_POLICY = "same-origin"
 if os.environ.get("TRUST_TLS_PROXY") == "1":
     SECURE_PROXY_SSL_HEADER = ("HTTP_X_FORWARDED_PROTO", "https")
 REST_FRAMEWORK = {
-    "DEFAULT_AUTHENTICATION_CLASSES": ["rest_framework_simplejwt.authentication.JWTAuthentication"],
+    "DEFAULT_AUTHENTICATION_CLASSES": ["care.security.AccountAuthentication"],
     "DEFAULT_PERMISSION_CLASSES": ["rest_framework.permissions.IsAuthenticated"],
     "DEFAULT_SCHEMA_CLASS": "drf_spectacular.openapi.AutoSchema",
     "DEFAULT_PAGINATION_CLASS": "care.pagination.Page",
@@ -66,7 +66,17 @@ EMAIL_HOST_USER = os.environ.get("EMAIL_HOST_USER", "")
 EMAIL_HOST_PASSWORD = os.environ.get("EMAIL_HOST_PASSWORD", "")
 EMAIL_USE_TLS = not DEMO
 DEFAULT_FROM_EMAIL = os.environ.get("DEFAULT_FROM_EMAIL", "portal@surgiconnect.example")
-PORTAL_URL = os.environ.get("PORTAL_URL", "http://localhost:8080")
+PORTAL_URL = os.environ.get("PORTAL_URL", "http://localhost:5173" if DEMO else "").rstrip("/")
+if not DEMO and not PORTAL_URL.startswith("https://"):
+    raise RuntimeError("Set PORTAL_URL to the HTTPS frontend origin.")
+if DEMO and os.getenv("LOCAL_MAIL_PREVIEW") == "1":
+    EMAIL_BACKEND = "django.core.mail.backends.filebased.EmailBackend"
+    import tempfile
+    EMAIL_FILE_PATH = Path(tempfile.gettempdir()) / "surgiconnect-training-mail"
 PASSWORD_RESET_TIMEOUT = 1800
 
 OFFER_MINUTES = max(1, int(os.getenv("OFFER_MINUTES", "60")))
+
+ACCOUNT_KEY = os.environ.get("ACCOUNT_ENCRYPTION_KEY")
+if not ACCOUNT_KEY and not DEMO:
+    raise RuntimeError("Provide a dedicated Fernet ACCOUNT_ENCRYPTION_KEY.")

@@ -17,7 +17,9 @@ class Command(BaseCommand):
         if not settings.DEMO:
             raise CommandError("Demo mode is required.")
         if m.User.objects.filter(username="demo-ministry").exists():
+            m.User.objects.get_or_create(username="demo-super_admin", defaults={"role":m.Role.SUPER})
             base = m.User.objects.get(username="demo-doctor")
+            m.User.objects.get_or_create(username="demo-referral_officer", defaults={"role":m.Role.OFFICER,"hospital":base.hospital})
             m.User.objects.get_or_create(username="demo-center", defaults={"role":m.Role.CENTER,"hospital":base.hospital})
             self.stdout.write("Demo data is already available.")
             return
@@ -44,7 +46,7 @@ class Command(BaseCommand):
         users = {}
         for role in m.Role.values:
             users[role] = m.User.objects.create_user(username=f"demo-{role}", email=f"{role}@example.invalid",
-                                                   role=role, hospital=None if role == m.Role.MINISTRY else hospitals[0])
+                                                   role=role, hospital=None if role in (m.Role.MINISTRY, m.Role.SUPER) else hospitals[0])
         now = timezone.now()
         for index, hospital in enumerate(hospitals):
             clinician = users[m.Role.DOCTOR] if index == 0 else m.User.objects.create_user(

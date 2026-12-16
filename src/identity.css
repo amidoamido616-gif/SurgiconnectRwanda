@@ -1,0 +1,132 @@
+.identity-page {
+  max-width: 730px;
+  padding: 32px 0 70px;
+}
+.identity-page nav,
+.identity-page nav a,
+.identity-admin h2,
+.identity-actions,
+.identity-grid p {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+.identity-page nav,
+.identity-actions {
+  margin: 20px 0;
+}
+.identity-page .card,
+.identity-admin .card {
+  padding: clamp(16px, 4vw, 36px);
+  box-shadow: none;
+  border: 1px solid var(--edge);
+  border-radius: 8px;
+  background: var(--surface);
+}
+.identity-page h1 {
+  font-size: clamp(1.6rem, 4vw, 2.1rem);
+  margin: 15px 0;
+}
+.identity-page svg,
+.identity-admin svg {
+  color: var(--accent);
+}
+.identity-grid,
+.identity-metrics {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 18px;
+}
+.identity-grid :is(h3, p) {
+  grid-column: 1/-1;
+}
+.identity-grid label,
+.identity-actions label {
+  display: grid;
+  gap: 7px;
+  color: var(--navy);
+  font-size: 0.9rem;
+  font-weight: 600;
+  min-width: 0;
+}
+:is(.identity-grid, .identity-actions)
+  :is(input:not([type="checkbox"]), select) {
+  background: var(--surface);
+  color: var(--ink);
+  width: 100%;
+  min-width: 0;
+  padding: 10px;
+  border: 1px solid var(--edge);
+  border-radius: 6px;
+  min-height: 44px;
+}
+.identity-metrics {
+  grid-template-columns: repeat(auto-fit, minmax(115px, 1fr));
+  gap: 12px;
+}
+.identity-metrics button {
+  text-transform: capitalize;
+  background: var(--surface);
+  padding: 16px;
+  text-align: left;
+  border: 1px solid var(--edge);
+  border-radius: 6px;
+}
+.identity-metrics strong {
+  display: block;
+  font-size: 1.65rem;
+  color: var(--accent);
+}
+.identity-table {
+  max-width: 100%;
+  overflow: auto;
+  border: 1px solid var(--edge);
+  border-radius: 6px;
+}
+.identity-table table {
+  width: 100%;
+  background: var(--surface);
+  border-collapse: collapse;
+}
+.identity-table :is(td, th) {
+  text-align: left;
+  border-bottom: 1px solid var(--edge);
+  padding: 14px;
+  font-size: 0.86rem;
+}
+.identity-table th {
+  background: var(--soft);
+}
+.identity-table small {
+  display: block;
+  color: var(--muted);
+}
+.identity-table .identity-actions {
+  margin: 0;
+}
+.identity-admin {
+  min-width: 0;
+}
+.identity-admin .btn {
+  border-radius: 6px;
+  box-shadow: none;
+}
+.identity-photo {
+  object-fit: cover;
+  width: 42px;
+  height: 42px;
+  border-radius: 50%;
+}
+@media (max-width: 620px) {
+  .identity-grid {
+    grid-template-columns: 1fr;
+  }
+  .identity-actions label {
+    width: 100%;
+  }
+}
+
+.identity-grid button[value="resend"] {
+  grid-column: 1/-1;
+}

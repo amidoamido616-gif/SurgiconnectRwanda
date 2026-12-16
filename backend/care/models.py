@@ -6,6 +6,8 @@ from django.db.models import F, Q
 
 
 class Role(models.TextChoices):
+    SUPER = "super_admin", "Super administrator"
+    OFFICER = "referral_officer", "Referral officer"
     CENTER = "center", "Referring facility"
     MINISTRY = "ministry", "Ministry administrator"
     ADMIN = "hospital_admin", "Hospital administrator"
@@ -41,7 +43,18 @@ class User(AbstractUser):
     role = models.CharField(max_length=20, choices=Role, default=Role.PATIENT)
     hospital = models.ForeignKey("Hospital", null=True, blank=True, on_delete=models.PROTECT)
     language = models.CharField(max_length=2, choices=[("en", "English"), ("rw", "Kinyarwanda"), ("fr", "French")], default="en")
-    totp_secret = models.CharField(max_length=64, blank=True)
+    totp_secret = models.TextField(blank=True)
+    state = models.CharField(max_length=20, default="legacy", db_index=True)
+    session_version = models.PositiveIntegerField(default=0)
+    avatar = models.TextField(blank=True)
+    license_number = models.CharField(max_length=80, blank=True)
+    license_until = models.DateField(null=True)
+    license_reference = models.CharField(max_length=120, blank=True)
+    affiliation_reference = models.CharField(max_length=120, blank=True)
+    challenge = models.UUIDField(null=True, unique=True)
+    otp_digest = models.CharField(max_length=128, blank=True)
+    otp_until = models.DateTimeField(null=True)
+    otp_attempts = models.PositiveSmallIntegerField(default=0)
     totp_last_step = models.BigIntegerField(default=-1)
 
     class Meta:

@@ -1,3 +1,4 @@
+import "./identity.css";
 import { useState, useEffect, useRef, type ReactNode } from "react";
 import { Appearance, Language, Dialog, toast, useText, leave } from "./Shared";
 import { request, type Session, type Page, type Entry } from "./api";
@@ -51,6 +52,7 @@ const icons: Record<string, LucideIcon> = {
   referrals: Network,
   assessments: Inbox,
   doctors: Stethoscope,
+  identity: UsersRound,
   accounts: UsersRound,
   resources: Boxes,
   rooms: Building2,
@@ -103,6 +105,8 @@ const intro: Record<string, string> = {
     "Monitor surgical access, referrals and capacity across participating facilities.",
   hospital_admin:
     "Review hospital activity, surgical demand and resource availability.",
+  super_admin: "Manage authorized accounts and review access history.",
+  referral_officer: "Coordinate assessments and track referral decisions.",
   center: "Track assessments and responses from receiving hospitals.",
   coordinator:
     "Coordinate upcoming procedures, released slots and patient confirmations.",
@@ -122,6 +126,7 @@ const date = (v: unknown) =>
     timeStyle: "short",
   }).format(new Date(String(v)));
 export function Shell({
+  updateUser,
   session,
   brand,
   allowed,
@@ -144,6 +149,7 @@ export function Shell({
   logout: () => void;
   language: (v: string) => void;
   children: ReactNode;
+  updateUser?: (user: Session["user"]) => void;
   demo: boolean;
 }) {
   const t = useText(),
@@ -183,7 +189,9 @@ export function Shell({
     );
   };
   const count = items.filter((i) => !i.read).length;
-  const initials = user.username
+  const displayName = user.full_name || user.username;
+  const [photoMessage, photoStatus] = useState("");
+  const initials = displayName
     .split(/[^a-z0-9]+/i)
     .slice(0, 2)
     .map((s) => s[0])
@@ -196,7 +204,7 @@ export function Shell({
     if (
       !user.hospital ||
       !allowed.includes("hospitals") ||
-      user.role === "center"
+      ["center", "referral_officer"].includes(user.role)
     )
       return;
     let live = true;
@@ -372,7 +380,14 @@ export function Shell({
         ],
         [
           t("Administration|Ubuyobozi|Administration|Utawala"),
-          ["registry", "support", "accounts", "audit", "system-health"],
+          [
+            "identity",
+            "registry",
+            "support",
+            "accounts",
+            "audit",
+            "system-health",
+          ],
         ],
       ].map(([heading, links]) => {
         const name = String(heading),
@@ -509,10 +524,16 @@ export function Shell({
           aria-expanded={panel === "profile"}
           onClick={() => set("profile")}
         >
-          <span className="avatar">{initials}</span>
+          {user.avatar ? (
+            <img className="identity-photo" alt="" src={user.avatar} />
+          ) : (
+            <span className="avatar">{initials}</span>
+          )}
           <span>
-            {user.username}
-            <small>{role}</small>
+            {displayName}
+            <small>
+              {role} {user.verification}
+            </small>
           </span>
           <ChevronDown size={15} />
         </button>
@@ -544,7 +565,7 @@ export function Shell({
                 {dashboard
                   ? t("Welcome|Murakaza neza|Bienvenue|Karibu") +
                     ", " +
-                    user.username
+                    displayName
                   : label(module)}
               </h1>
               <p>
@@ -570,20 +591,24 @@ export function Shell({
                 className="btn white"
                 onClick={() =>
                   navigate(
-                    user.role === "center"
-                      ? "assessments"
-                      : patient
-                        ? "appointments"
-                        : "waiting",
+                    user.role === "super_admin"
+                      ? "notifications"
+                      : ["center", "referral_officer"].includes(user.role)
+                        ? "assessments"
+                        : patient
+                          ? "appointments"
+                          : "waiting",
                   )
                 }
               >
                 {label(
-                  user.role === "center"
-                    ? "assessments"
-                    : patient
-                      ? "appointments"
-                      : "waiting",
+                  user.role === "super_admin"
+                    ? "notifications"
+                    : ["center", "referral_officer"].includes(user.role)
+                      ? "assessments"
+                      : patient
+                        ? "appointments"
+                        : "waiting",
                 )}
                 <ArrowUpRight size={17} />
               </button>
@@ -629,9 +654,13 @@ export function Shell({
       {panel === "profile" && (
         <Dialog side title={profile} close={close}>
           <div className="identity">
-            <span className="avatar">{initials}</span>
+            {user.avatar ? (
+              <img className="identity-photo" alt="" src={user.avatar} />
+            ) : (
+              <span className="avatar">{initials}</span>
+            )}
             <div>
-              <strong>{user.username}</strong>
+              <strong>{displayName}</strong>
               <p>{role}</p>
               <small>
                 {org ||
@@ -641,6 +670,42 @@ export function Shell({
               </small>
             </div>
           </div>
+          <p>{user.verification}</p>
+          {updateUser && (
+            <label>
+              Profile picture (JPEG or PNG, up to 1 MB)
+              <input
+                type="file"
+                accept="image/jpeg,image/png"
+                onChange={(e) => {
+                  const file = e.target.files?.[0];
+                  if (!file) return;
+                  if (file.size > 1000000) {
+                    photoStatus("Select a file under 1 MB.");
+                    return;
+                  }
+                  photoStatus("Uploading…");
+                  const reader = new FileReader();
+                  reader.onload = () =>
+                    request<Session["user"]>(
+                      "auth/picture/",
+                      session.access,
+                      "POST",
+                      { image: String(reader.result).split(",")[1] },
+                    )
+                      .then((user) => {
+                        updateUser(user);
+                        photoStatus("Picture updated.");
+                      })
+                      .catch((e) => photoStatus(e.message));
+                  reader.onerror = () =>
+                    photoStatus("Could not read the file.");
+                  reader.readAsDataURL(file);
+                }}
+              />
+              <span role="status">{photoMessage}</span>
+            </label>
+          )}
           <h3>{t("Account settings|Igenamiterere|Paramètres|Mipangilio")}</h3>
           <div className="preferences">
             <Language />

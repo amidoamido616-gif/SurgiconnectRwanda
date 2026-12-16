@@ -19,6 +19,8 @@ services:
         condition: service_healthy
     environment:
       DEMO_MODE: "1"
+      PORTAL_URL: "http://localhost:8080"
+      LOCAL_MAIL_PREVIEW: "1"
       POSTGRES_HOST: db
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-fictional-demo-only}
       ALLOWED_HOSTS: localhost,127.0.0.1,api

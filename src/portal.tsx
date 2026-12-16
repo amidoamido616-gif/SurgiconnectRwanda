@@ -1,3 +1,10 @@
+import { lazy, Suspense } from "react";
+const Management = lazy(() =>
+  import("./Identity").then((m) => ({ default: m.Management })),
+);
+const Registration = lazy(() =>
+  import("./Identity").then((m) => ({ default: m.Registration })),
+);
 import { Shell, translated } from "./Shell";
 import {
   Dialog,
@@ -56,7 +63,9 @@ import {
 import "./portal.css";
 
 const roles: Record<string, string> = {
+  super_admin: "Super administrator",
   center: "Health Center",
+  referral_officer: "Referral officer",
   ministry: "Ministry administrator",
   hospital_admin: "Hospital administrator",
   doctor: "Surgeon",
@@ -78,6 +87,7 @@ const titles: Record<string, string> = {
   patients: "Patient Records",
   doctors: "Surgeons",
   accounts: "User Accounts",
+  identity: "User management",
   rooms: "Operating Rooms",
   resources: "Resources",
   campaigns: "Campaigns",
@@ -90,6 +100,8 @@ const titles: Record<string, string> = {
   departments: "Departments",
 };
 const access: Record<string, string[]> = {
+  super_admin: ["identity", "notifications"],
+  referral_officer: ["overview", "assessments", "hospitals", "notifications"],
   center: ["overview", "assessments", "hospitals", "notifications"],
   ministry: [
     "reports",
@@ -98,6 +110,7 @@ const access: Record<string, string[]> = {
     "support",
     "waiting",
     "hospitals",
+    "identity",
     "accounts",
     "specialties",
     "procedures",
@@ -113,6 +126,7 @@ const access: Record<string, string[]> = {
     "appointments",
     "patients",
     "doctors",
+    "identity",
     "accounts",
     "hospitals",
     "rooms",
@@ -266,7 +280,7 @@ const appointmentFields = [
 ];
 const edits: Record<string, { roles: string[]; fields: Field[] }> = {
   assessments: {
-    roles: ["center"],
+    roles: ["center", "referral_officer"],
     fields: [
       field("destination", "number"),
       field("patient_reference"),
@@ -296,7 +310,6 @@ const edits: Record<string, { roles: string[]; fields: Field[] }> = {
       field("district"),
       field("hospital", "number"),
       field("assigned_doctor", "optional-number"),
-      field("user", "optional-number"),
     ],
   },
   waiting: {
@@ -340,18 +353,6 @@ const edits: Record<string, { roles: string[]; fields: Field[] }> = {
       field("equipment", "optional-number"),
       field("quantity", "number"),
       field("maintenance", "boolean"),
-    ],
-  },
-  accounts: {
-    roles: ["ministry", "hospital_admin"],
-    fields: [
-      field("username"),
-      field("first_name", "optional"),
-      field("last_name", "optional"),
-      field("email", "email"),
-      field("role", "select", Object.keys(roles).join("|")),
-      field("hospital", "optional-number"),
-      field("language", "select", "en|rw|fr"),
     ],
   },
   campaigns: {
@@ -485,8 +486,7 @@ function actions(
   }
   if (module === "notifications" && row.read === false)
     post("Mark read", "mark_read");
-  if (module === "accounts" && row.is_active === false)
-    post("Send activation", "activation");
+
   if (module === "campaigns") view("Performance", "performance");
   const edit = edits[module];
   if (
@@ -712,10 +712,21 @@ export function Portal({ mode, brand }: { mode: string; brand: ReactNode }) {
       );
     } else
       void perform(
-        () => request<Session>("auth/login/", undefined, "POST", data),
+        () =>
+          request<Session>("auth/login/", undefined, "POST", {
+            ...data,
+            workspace:
+              mode === "#patient"
+                ? "patient"
+                : mode === "#login/hospital"
+                  ? "hospital_admin"
+                  : mode.split("/")[1],
+          }),
         logged,
       );
   }
+  if (mode.startsWith("#register/") || mode.startsWith("#verify/"))
+    return <Registration key={mode} mode={mode} brand={brand} />;
   if (!session) {
     const accountLink = mode.startsWith("#reset/");
     const staffTitle =
@@ -724,6 +735,8 @@ export function Portal({ mode, brand }: { mode: string; brand: ReactNode }) {
           hospital: "Hospital",
           doctor: "Doctor",
           center: "Health Center",
+          referral_officer: "Referral officer",
+          super_admin: "Super administrator",
           coordinator: "Coordinator",
           ministry: "Ministry of Health",
         } as Record<string, string>
@@ -916,14 +929,35 @@ export function Portal({ mode, brand }: { mode: string; brand: ReactNode }) {
                 </button>
               )}
             </form>
+            {!accountLink && !reset && (
+              <div className="form-stack">
+                {patient ? (
+                  <a className="btn outline" href="/#register/patient">
+                    Create patient account
+                  </a>
+                ) : mode === "#login/doctor" ? (
+                  <a className="btn outline" href="/#register/doctor">
+                    Apply as a doctor
+                  </a>
+                ) : mode === "#login/hospital" ? (
+                  <a className="btn outline" href="/#register/facility">
+                    Register a hospital
+                  </a>
+                ) : (
+                  <p>Staff access requires a private invitation.</p>
+                )}
+              </div>
+            )}
             {!accountLink && directory?.demo && (
               <div className="demo-options">
                 <h2>Explore with fictional data</h2>
                 {Object.entries(roles)
                   .filter(([key]) => {
                     const expected: Record<string, string> = {
+                      super_admin: "super_admin",
                       hospital: "hospital_admin",
                       center: "center",
+                      referral_officer: "referral_officer",
                       doctor: "doctor",
                       ministry: "ministry",
                       coordinator: "coordinator",
@@ -964,6 +998,9 @@ export function Portal({ mode, brand }: { mode: string; brand: ReactNode }) {
       session={session}
       module={module}
       role={roles[session.user.role]}
+      updateUser={(user) =>
+        setSession((prev) => (prev ? { ...prev, user } : null))
+      }
       demo={!!directory?.demo}
       allowed={access[session.user.role]}
       titles={titles}
@@ -1004,7 +1041,11 @@ export function Portal({ mode, brand }: { mode: string; brand: ReactNode }) {
           {error}
         </p>
       )}
-      {module === "system-health" ? (
+      {module === "identity" ? (
+        <Suspense fallback={<p role="status">Loading accounts…</p>}>
+          <Management session={session} />
+        </Suspense>
+      ) : module === "system-health" ? (
         <SystemHealth token={session.access} />
       ) : module === "overview" ? (
         <Overview session={session} open={setModule} />
@@ -1326,7 +1367,7 @@ function Overview({
           </button>
         </>
       )}
-      {session.user.role === "center" && (
+      {["center", "referral_officer"].includes(session.user.role) && (
         <article className="card">
           <h3>Refer for surgical assessment</h3>
           <p>

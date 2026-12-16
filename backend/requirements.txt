@@ -7,3 +7,5 @@ pyotp>=2.9,<3
 gunicorn>=23,<24
 openpyxl>=3.1,<4
 reportlab>=4.4,<5
+cryptography>=44
+Pillow>=11
