@@ -79,7 +79,7 @@ export const translated: Record<string, string> = {
     "Replacement offers|Indi myanya|Offres de créneaux|Nafasi mbadala",
   patients: "Patient records|Abarwayi|Dossiers patients|Wagonjwa",
   hospitals: "Hospitals|Ibitaro|Hôpitaux|Hospitali",
-  doctors: "Surgeons|Abaganga|Chirurgiens|Madaktari",
+  doctors: "Doctors and surgeons|Abaganga|Médecins et chirurgiens|Madaktari",
   assessments:
     "Assessment referrals|Kohereza abarwayi|Demandes d’évaluation|Rufaa za tathmini",
   resources: "Resources|Ibikoresho|Ressources|Rasilimali",

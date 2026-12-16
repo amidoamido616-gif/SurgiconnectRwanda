@@ -152,6 +152,7 @@ class Procedure(Record):
 
 
 class Doctor(Record):
+    profession = models.CharField(max_length=12, choices=[("doctor","Doctor"),("surgeon","Surgeon")], default="doctor", db_index=True)
     user = models.OneToOneField(User, on_delete=models.PROTECT)
     specialty = models.ForeignKey(Specialty, on_delete=models.PROTECT)
     available = models.BooleanField(default=True)

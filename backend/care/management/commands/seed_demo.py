@@ -53,7 +53,7 @@ class Command(BaseCommand):
         for index, hospital in enumerate(hospitals):
             clinician = users[m.Role.DOCTOR] if index == 0 else m.User.objects.create_user(
                 username=f"demo-surgeon-{index}", role=m.Role.DOCTOR, hospital=hospital)
-            doctor = m.Doctor.objects.create(user=clinician, specialty=specs[0])
+            doctor = m.Doctor.objects.create(user=clinician, specialty=specs[0], profession="surgeon")
             room = m.Room.objects.create(name="Theatre A", hospital=hospital)
             for kind in ("anesthesia", "beds", "icu"):
                 m.Resource.objects.create(hospital=hospital, kind=kind, quantity=index+2)

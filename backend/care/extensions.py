@@ -12,7 +12,15 @@ from . import models as m, workflows as flow
 from .api import serializer, triage_doctor
 
 
-class Registry(viewsets.ReadOnlyModelViewSet):
+class StatusFilter:
+    def filter_queryset(self, queryset):
+        status = self.request.query_params.get("status")
+        if status and self.action == "list":
+            queryset = queryset.filter(status=status)
+        return super().filter_queryset(queryset)
+
+
+class Registry(StatusFilter, viewsets.ReadOnlyModelViewSet):
     @action(detail=True,methods=["get"])
     def application(self, request, pk=None):
         from .security import unseal
@@ -55,7 +63,7 @@ class Registry(viewsets.ReadOnlyModelViewSet):
         return Response(self.get_serializer(row).data)
 
 
-class Assessment(viewsets.ReadOnlyModelViewSet):
+class Assessment(StatusFilter, viewsets.ReadOnlyModelViewSet):
     filter_backends = [filters.SearchFilter, filters.OrderingFilter]
     ordering_fields = ["id"]
     search_fields = ["patient_reference","destination__name","source__name"]
@@ -110,11 +118,22 @@ class Limit(AnonRateThrottle):
     rate="5/hour"
 
 
-class Support(viewsets.ReadOnlyModelViewSet):
+class Support(StatusFilter, viewsets.ReadOnlyModelViewSet):
     filter_backends = [filters.SearchFilter, filters.OrderingFilter]
     ordering_fields = ["id"]
     search_fields = ["topic","reference"]
-    serializer_class=serializer(m.SupportTicket,["id","reference","topic","message","email","status","created_at"],["status"])
+    class TicketSerializer(serializers.ModelSerializer):
+        can_resolve = serializers.SerializerMethodField()
+
+        class Meta:
+            model = m.SupportTicket
+            fields = ["id","reference","topic","message","email","status","created_at","can_resolve"]
+            read_only_fields = ["status","reference"]
+
+        def get_can_resolve(self, obj) -> bool:
+            return obj.status == "new" and self.context["request"].user.has_perm("care.change_supportticket")
+
+    serializer_class = TicketSerializer
     def get_permissions(self):
         return [AllowAny()] if self.action=="create" else super().get_permissions()
 
@@ -136,7 +155,8 @@ class Support(viewsets.ReadOnlyModelViewSet):
     def resolve(self,request,pk=None):
         if not request.user.has_perm("care.change_supportticket"):
             raise PermissionDenied()
-        item=self.get_object()
+        item=self.get_queryset().select_for_update().get(pk=self.get_object().pk)
+        flow.require(item.status=="new", "This request has already been resolved.")
         item.status="resolved"
         item.save()
         flow.audit(request.user,"support_resolved",item)

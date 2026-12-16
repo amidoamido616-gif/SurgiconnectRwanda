@@ -52,7 +52,7 @@ class AssessmentTests(TestCase):
         user = User.objects.create_user(username="reviewer", role=Role.MINISTRY)
         self.api.force_authenticate(user)
         specialty = Specialty.objects.create(name="Example")
-        hospital = Hospital.objects.create(name="Example hospital", code="TEST")
+        hospital = Hospital.objects.create(name="Example hospital", province="Kigali", district="Gasabo")
         hospital.specialties.add(specialty)
         self.assertEqual(self.api.delete(f"/api/v1/specialties/{specialty.pk}/").status_code, 400)
         procedure = Procedure.objects.create(name="Test procedure", specialty=specialty)
@@ -62,3 +62,69 @@ class AssessmentTests(TestCase):
         self.assertTrue(procedure.equipment.filter(pk=item.pk).exists())
         self.assertTrue(hospital.specialties.filter(pk=specialty.pk).exists())
         self.assertFalse(Audit.objects.filter(event="deleted").exists())
+
+    def test_six_crud_modules_and_permissions(self):
+        hospital = Hospital.objects.create(name="Training A", province="Kigali", district="Gasabo")
+        other = Hospital.objects.create(name="Training B", province="Kigali", district="Gasabo")
+        specialty = Specialty.objects.create(name="Training specialty")
+        ministry = User.objects.create_user(username="national", role=Role.MINISTRY)
+        admin = User.objects.create_user(username="local", role=Role.ADMIN, hospital=hospital)
+        outside = User.objects.create_user(username="external", role=Role.ADMIN, hospital=other)
+        patient = User.objects.create_user(username="viewer", role=Role.PATIENT)
+        for module, owner, data in [
+            ("specialties", ministry, {"name":"Synthetic service"}),
+            ("procedures", ministry, {"name":"Synthetic procedure","specialty":specialty.pk}),
+            ("equipment", ministry, {"name":"Synthetic item"}),
+            ("rooms", admin, {"hospital":hospital.pk,"name":"Room A"}),
+            ("departments", admin, {"hospital":hospital.pk,"name":"Ward A"}),
+            ("resources", admin, {"hospital":hospital.pk,"kind":"beds","quantity":2}),
+        ]:
+            with self.subTest(module=module):
+                base = f"/api/v1/{module}/"
+                self.api.force_authenticate(patient)
+                self.assertEqual(self.api.post(base, data).status_code, 403)
+                self.api.force_authenticate(owner)
+                created = self.api.post(base, data)
+                self.assertEqual(created.status_code, 201, created.data)
+                path = base + str(created.data["id"]) + "/"
+                self.assertEqual(self.api.get(path).status_code, 200)
+                change = {"quantity":3} if module == "resources" else {"name":"Updated"}
+                self.assertEqual(self.api.put(path, data).status_code, 200)
+                self.assertEqual(self.api.patch(path, change).status_code, 200)
+                self.assertEqual(self.api.get(path).data.get(next(iter(change))), next(iter(change.values())))
+                self.api.force_authenticate(outside)
+                if owner == admin:
+                    self.assertEqual(self.api.get(path).status_code, 404)
+                self.assertIn(self.api.delete(path).status_code, (403,404))
+                self.api.force_authenticate(owner)
+                self.assertEqual(self.api.delete(path).status_code, 204)
+                self.assertEqual(self.api.get(path).status_code, 404)
+
+    def test_scoped_support_permissions(self):
+        from .models import SupportTicket
+        manager = User.objects.create_user(username="support-manager", role=Role.SUPER)
+        staff = User.objects.create_user(username="support-staff", role=Role.MINISTRY)
+        ticket = SupportTicket.objects.create(topic="feedback", message="Example")
+        path = f"/api/v1/support/{ticket.pk}/"
+        body = {"operation":"support_access", "id":staff.pk, "support_access":"resolve"}
+        self.api.force_authenticate(staff)
+        self.assertEqual(self.api.post("/api/v1/identity/", body).status_code, 403)
+        for level in ("view","resolve","none"):
+            self.api.force_authenticate(manager)
+            self.assertEqual(self.api.post("/api/v1/identity/", dict(body,support_access=level)).status_code,200)
+            page = self.api.get("/api/v1/identity/?role=ministry")
+            self.assertEqual(page.data["results"][0]["support_access"], level)
+            self.api.force_authenticate(User.objects.get(pk=staff.pk))
+            if level == "none":
+                self.assertEqual(self.api.get(path).status_code,404)
+            else:
+                self.assertEqual(self.api.get(path).data["can_resolve"], level=="resolve")
+                self.assertEqual(self.api.post(path+"resolve/").status_code,200 if level=="resolve" else 403)
+
+    def test_database_unavailable_during_list(self):
+        user = User.objects.create_user(username="availability", role=Role.MINISTRY)
+        self.api.force_authenticate(user)
+        with patch("care.api.Equipment.get_queryset", side_effect=OperationalError("private database message")):
+            response = self.api.get("/api/v1/equipment/")
+        self.assertEqual(response.status_code, 503)
+        self.assertNotIn(b"private database message", response.content)

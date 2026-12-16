@@ -364,3 +364,39 @@ it("compares two published listings without assuming missing details", async () 
   expect(panel.getByText("District 2")).toBeTruthy();
   expect(panel.getAllByText("Not published").length).toBeGreaterThan(0);
 });
+
+it("loads the server record and requires explicit confirmation before deletion", async () => {
+  const item = { id: 31, name: "Training unit" };
+  fake.mockImplementation(async (path) => {
+    if (path === "public/") return { demo: true, hospitals: [], counts: {} };
+    if (path === "auth/demo/")
+      return { ...session, user: { ...session.user, role: "ministry" } };
+    if (path.startsWith("equipment/?")) return page([item]);
+    if (path === "equipment/31/") return { ...item, name: "Current name" };
+    return page();
+  });
+  render(<Portal mode="#login/ministry" brand="SurgiConnect" />);
+  fireEvent.click(
+    await screen.findByRole("button", { name: "Ministry administrator" }),
+  );
+  fireEvent.click(await screen.findByText("Equipment"));
+  const click = async (name: string) =>
+    fireEvent.click(await screen.findByRole("button", { name }));
+  await click("Edit Record");
+  expect(await screen.findByDisplayValue("Current name")).toBeTruthy();
+  await click("Cancel");
+  await click("Delete Record");
+  await click("Cancel");
+  const deletes = () =>
+    fake.mock.calls.filter(([, , method]) => method === "DELETE");
+  expect(deletes()).toHaveLength(0);
+  await click("Delete Record");
+  await click("Confirm Delete");
+  await waitFor(() => expect(deletes()).toHaveLength(1));
+  expect(deletes()[0]).toEqual([
+    "equipment/31/",
+    "training",
+    "DELETE",
+    undefined,
+  ]);
+}, 15000);

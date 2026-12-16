@@ -146,6 +146,7 @@ Django field types and declared relationships. Framework-owned tables are omitte
 | id | BigAutoField | False | True |  |
 | created_at | DateTimeField | False | False |  |
 | updated_at | DateTimeField | False | False |  |
+| profession | CharField | False | False |  |
 | user | OneToOneField | False | True | User |
 | specialty | ForeignKey | False | False | Specialty |
 | available | BooleanField | False | False |  |

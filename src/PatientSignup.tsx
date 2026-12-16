@@ -30,7 +30,9 @@ function LocationFields() {
       .catch(() => {
         if (live)
           fail(
-            t("Address options could not load. Please retry.|Guhitamo aho utuye ntibishobotse. Ongera ugerageze.|Impossible de charger les adresses. Réessayez."),
+            t(
+              "Address options could not load. Please retry.|Guhitamo aho utuye ntibishobotse. Ongera ugerageze.|Impossible de charger les adresses. Réessayez.",
+            ),
           );
       });
     return () => {
@@ -62,7 +64,9 @@ function LocationFields() {
                   ? error
                     ? t("Unavailable|Ntibishoboka|Indisponible")
                     : t("Loading…|Tegereza…|Chargement…")
-                  : t("Select the previous field first|Banza uhitemo ahabanza|Sélectionnez le champ précédent")}
+                  : t(
+                      "Select the previous field first|Banza uhitemo ahabanza|Sélectionnez le champ précédent",
+                    )}
             </option>
             {lists[i]?.map((v) => (
               <option key={v}>{v}</option>
@@ -120,6 +124,8 @@ export function PatientSignup({
       .then(list)
       .catch((e) => fail(e.message));
   }, []);
+  const quickSignup = demo && channel === "sms";
+  const visibleSteps = quickSignup && step < 4 ? steps.slice(0, 4) : steps;
   const input = (
     name: string,
     label: string,
@@ -161,23 +167,29 @@ export function PatientSignup({
     wait(true);
     try {
       const { password: unused, confirm, photo, code, ...details } = body;
+      let result: { patient_code: string };
       if (step === 3) {
-        const result = await request<{ challenge: string }>(
-          "auth/register/",
+        const signup = await request<
+          { challenge: string } | { patient_code: string }
+        >("auth/register/", undefined, "POST", {
+          ...details,
+          intake: "full",
+          role: "patient",
+          ...(quickSignup ? { training_signup: true, password } : {}),
+        });
+        if ("challenge" in signup) {
+          set(signup.challenge);
+          next(4);
+          return;
+        }
+        result = signup;
+      } else
+        result = await request<{ patient_code: string }>(
+          "auth/verify/",
           undefined,
           "POST",
-          { ...details, intake: "full", role: "patient" },
+          { challenge, password, code },
         );
-        set(result.challenge);
-        next(4);
-        return;
-      }
-      const result = await request<{ patient_code: string }>(
-        "auth/verify/",
-        undefined,
-        "POST",
-        { challenge, password, code },
-      );
       success(result.patient_code);
       const session = await request<Session>("auth/login/", undefined, "POST", {
         username: body.username,
@@ -217,14 +229,14 @@ export function PatientSignup({
       {brand}
       <nav>
         <a href="/patient/login">
-          <ArrowLeft size={16} /> {t("Back to sign in|Subira inyuma|Connexion")}
+          <ArrowLeft size={16} /> {t("Already registered? Sign in|Subira inyuma|Connexion")}
         </a>{" "}
         / {t("Patient registration|Kwiyandikisha|Inscription")}
       </nav>
       {demo && (
         <p role="note">
-          Training only. Use fictional information. On Windows, open
-          %TEMP%\surgiconnect-training-mail for local verification codes.
+          Training only. Use fictional information. Select SMS to create a local
+          training account without a code.
         </p>
       )}
       {id ? (
@@ -239,16 +251,16 @@ export function PatientSignup({
       ) : (
         <section>
           <small>
-            {t("Step|Intambwe|Étape")} {step + 1} / 5
+            {t("Step|Intambwe|Étape")} {step + 1} / {visibleSteps.length}
           </small>
           <h1>{steps[step]}</h1>
           <progress
-            max={5}
+            max={visibleSteps.length}
             value={step + 1}
             aria-label="Registration progress"
           />
           <ol className="signup-steps">
-            {steps.map((s, i) => (
+            {visibleSteps.map((s, i) => (
               <li key={s} aria-current={i === step ? "step" : undefined}>
                 {i + 1}. {s}
               </li>
@@ -313,7 +325,9 @@ export function PatientSignup({
                   onChange={(e) => via(e.target.value)}
                 >
                   <option value="email">Email</option>
-                  <option value="sms">SMS</option>
+                  <option value="sms">
+                    {demo ? "SMS (no code in local training)" : "SMS"}
+                  </option>
                 </select>
               </label>
               {input(
@@ -409,8 +423,22 @@ export function PatientSignup({
             {step === 4 && (
               <>
                 <p>
-                  <ShieldCheck /> Enter the six-digit code sent by {channel}. It
-                  expires in 10 minutes.
+                  <ShieldCheck />{" "}
+                  {demo ? (
+                    <>
+                      Training mode saves codes on this computer. Press Windows
+                      + R, enter <code>%TEMP%\surgiconnect-training-mail</code>{" "}
+                      and open the newest {channel === "sms" ? ".sms" : ".log"}{" "}
+                      file in Notepad.
+                    </>
+                  ) : (
+                    <>
+                      Check your original{" "}
+                      {channel === "sms" ? "phone" : "email"} for the
+                      verification code.
+                    </>
+                  )}{" "}
+                  Enter the six-digit code within 10 minutes of delivery.
                 </p>
                 <label>
                   Verification code
@@ -470,6 +498,13 @@ export function PatientSignup({
             {error && (
               <p className="error" role="alert">
                 {error}
+                {step === 3 && (
+                  <>
+                    {" "}
+                    <a href="/#patient">Sign in</a> ·{" "}
+                    <a href="/#forgot">Forgot password?</a>
+                  </>
+                )}
               </p>
             )}
             {step > 0 && step < 4 && (
@@ -490,7 +525,9 @@ export function PatientSignup({
                 : step === 4
                   ? "Verify and sign in"
                   : step === 3
-                    ? "Send verification code"
+                    ? quickSignup
+                      ? "Create training account"
+                      : "Send verification code"
                     : t("Continue|Komeza|Continuer")}
               <ArrowRight size={16} />
             </button>

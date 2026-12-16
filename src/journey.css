@@ -213,3 +213,12 @@
     grid-template-columns: 1fr;
   }
 }
+
+.sc-care .care-agenda { display:grid; gap:12px; grid-template-columns:repeat(auto-fit,minmax(min(100%,210px),1fr)); }
+.sc-care .care-agenda > div,.sc-care .care-latest { display:grid; align-content:start; gap:8px; background:var(--tint-care); color:var(--deep); border-radius:10px; padding:16px; }
+.sc-care .care-agenda button { text-align:left; border:0; border-top:1px solid #b8d8d3; background:none; padding:10px 0; color:#075d68; }
+.sc-care .care-agenda small,.sc-care .care-latest small { display:block; color:#345660; font-weight:400; }
+.sc-care .care-latest { border-inline-start:4px solid #087f8c; }
+
+.sc-care .care-list {display:grid;min-width:0;gap:12px;}
+.sc-care .care-list article {border-bottom:1px solid var(--care-line);padding-block:12px;}

@@ -19,12 +19,12 @@ Reproduce with python deployment/check_assessment.py while the assessment servic
 | auth/profile/ | GET | auth/profile/ | 200 | 200 | Pass |
 | Required field | POST | equipment/ | 400 | 400 | Pass |
 | Create unique item | POST | equipment/ | 201 | 201 | Pass |
-| Read | GET | equipment/3/ | 200 | 200 | Pass |
+| Read | GET | equipment/9/ | 200 | 200 | Pass |
 | Duplicate rejected | POST | equipment/ | 400 | 400 | Pass |
-| Replace | PUT | equipment/3/ | 200 | 200 | Pass |
-| Partial update | PATCH | equipment/3/ | 200 | 200 | Pass |
-| Search database | GET | equipment/?search=ITLAD701-88fecbf63347 | 200 | 200 | Pass |
-| Delete only the test item | DELETE | equipment/3/ | 204 | 204 | Pass |
-| Confirm removal | GET | equipment/3/ | 404 | 404 | Pass |
+| Replace | PUT | equipment/9/ | 200 | 200 | Pass |
+| Partial update | PATCH | equipment/9/ | 200 | 200 | Pass |
+| Search database | GET | equipment/?search=ITLAD701-85557babd292 | 200 | 200 | Pass |
+| Delete only the test item | DELETE | equipment/9/ | 204 | 204 | Pass |
+| Confirm removal | GET | equipment/9/ | 404 | 404 | Pass |
 | Logout | POST | auth/logout/ | 204 | 204 | Pass |
 | Revoked token | GET | auth/profile/ | 401 | 401 | Pass |

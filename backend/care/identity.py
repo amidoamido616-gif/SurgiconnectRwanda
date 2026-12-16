@@ -8,6 +8,7 @@ from datetime import timedelta
 from smtplib import SMTPException
 
 from django.conf import settings
+from django.contrib.auth.models import Permission
 from django.contrib.auth.hashers import make_password, check_password
 from django.contrib.auth.password_validation import validate_password
 from django.core.exceptions import ValidationError as PasswordError
@@ -49,7 +50,7 @@ def new_user(data, role, hospital, state):
     email = serializers.EmailField(max_length=254, allow_blank=role == R.PATIENT and data.get("channel") == "sms").run_validation(data.get("email","")).lower()
     username = serializers.RegexField(r"^[\w.@+-]+$", max_length=150).run_validation(data.get("username"))
     flow.require(not m.User.objects.filter(Q(username__iexact=username) | (Q(email__iexact=email) if email else Q())).exists(),
-                 "Unable to register these details. Try account recovery or contact support.")
+                 "These details conflict with an existing registration. For an unfinished signup, use the original username, phone, email and verification method. Otherwise sign in or use account recovery.")
     user = m.User(username=username, email=email, first_name=text(data, "first_name", 75),
                   last_name=text(data, "last_name", 74), role=role, hospital=hospital,
                   is_active=False, state=state)
@@ -62,6 +63,41 @@ def deliver(callback):
         callback()
     except (SMTPException, OSError) as exc:
         raise APIException("Email delivery failed. Please retry later.") from exc
+
+
+def activate_patient(user, value):
+    password = serializers.CharField(max_length=256, trim_whitespace=False).run_validation(value)
+    try:
+        validate_password(password, user)
+    except PasswordError as exc:
+        raise ValidationError({"password": exc.messages}) from exc
+    user.set_password(password)
+    user.patient_code = uuid.uuid4()
+    user.state, user.is_active = "active", True
+
+
+def local_training(request):
+    return (settings.DEMO and settings.DATABASES["default"]["ENGINE"] == "django.db.backends.sqlite3"
+            and request.META.get("REMOTE_ADDR") in ("127.0.0.1", "::1"))
+
+
+def resume_challenge(pending):
+    if pending.otp_until > timezone.now() + timedelta(minutes=9):
+        return Response({"challenge": pending.challenge, "role": pending.role,
+                         "detail": "Use the code already sent to your original contact."})
+    result = challenge(pending)
+    flow.audit(None, "registration_resumed", pending)
+    return result
+
+
+def finish_training_signup(user, data):
+    activate_patient(user, data.get("password"))
+    user.challenge, user.otp_digest, user.otp_until, user.otp_attempts = None, "", None, 0
+    user.contact_verified = ""
+    user.save()
+    flow.audit(user, "training_signup", user)
+    return Response({"state": "active", "patient_code": user.patient_code,
+                     "detail": "Training account created without SMS verification."})
 
 
 def challenge(user):
@@ -115,6 +151,20 @@ def register(request):
     if actor:
         require_role(actor, [R.ADMIN])
         flow.require(role == R.PATIENT and actor.hospital_id, "Only assisted patient registration is available.")
+    if data.get("intake") == "resume_patient":
+        flow.require(not actor and role == R.PATIENT, "Use patient registration.")
+        pending = m.User.objects.select_for_update().filter(
+            username=text(data, "username", 150), role=R.PATIENT, state="verification",
+            is_active=False, hospital__active=True, challenge__isnull=False, otp_until__isnull=False,
+        ).first()
+        info = enrollment.profile(pending) if pending else {}
+        flow.require(pending and info.get("acknowledged_at")
+                     and pending.email.casefold() == str(data.get("email", "")).strip().casefold()
+                     and info.get("phone") == enrollment.phone(data.get("phone")),
+                     "We could not resume this registration. Check your original details or sign in.")
+        if local_training(request) and info.get("channel") == "sms":
+            return finish_training_signup(pending, data)
+        return resume_challenge(pending)
     hospital = actor.hospital if actor else facility(data)
     if actor and data.get("channel") == "in_person":
         evidence = text(data,"reference",80)
@@ -126,6 +176,26 @@ def register(request):
         user.save()
         flow.audit(actor,"assisted_intake",user)
         return Response({"detail":f"Assisted ID {user.patient_code}. No online sign-in. Give the ID privately to the patient."})
+    training_signup = (
+        local_training(request)
+        and not actor and role == R.PATIENT and data.get("intake") == "full"
+        and data.get("channel") == "sms" and data.get("training_signup") is True
+    )
+    if not actor and role == R.PATIENT and data.get("intake") == "full":
+        username = text(data, "username", 150)
+        pending = m.User.objects.select_for_update().filter(
+            username=username, role=R.PATIENT, state="verification", is_active=False,
+            hospital=hospital, challenge__isnull=False, otp_until__isnull=False,
+        ).first()
+        if pending:
+            info = enrollment.profile(pending)
+            # Retry only the original full intake. Never replace its delivery destination.
+            if (info.get("acknowledged_at") and info.get("channel") == data.get("channel")
+                    and pending.email.casefold() == str(data.get("email", "")).strip().casefold()
+                    and info.get("phone") == enrollment.phone(data.get("phone"))):
+                if training_signup:
+                    return finish_training_signup(pending, data)
+                return resume_challenge(pending)
     user = new_user(data, role, hospital, "verification")
     if actor and data.get("channel") == "sms":
         user.enrollment = enrollment.encode({"channel":"sms","phone":enrollment.phone(data.get("phone"))})
@@ -136,6 +206,8 @@ def register(request):
     if role == R.DOCTOR:
         user.license_number = text(data, "license_number", 80)
     try:
+        if training_signup:
+            return finish_training_signup(user, data)
         result = challenge(user)
     except IntegrityError as exc:
         raise ValidationError("Registration could not be completed.") from exc
@@ -161,14 +233,7 @@ def verify(request):
         user.save(update_fields=["otp_attempts"])
         return Response({"detail": "Invalid verification code."}, status=400)
     if user.role == R.PATIENT:
-        password = serializers.CharField(max_length=256, trim_whitespace=False).run_validation(request.data.get("password"))
-        try:
-            validate_password(password, user)
-        except PasswordError as exc:
-            raise ValidationError({"password": exc.messages}) from exc
-        user.set_password(password)
-        user.patient_code = uuid.uuid4()
-        user.state, user.is_active = "active", True
+        activate_patient(user, request.data.get("password"))
     else:
         user.state = "pending"
     user.contact_verified = enrollment.profile(user).get("channel","email")
@@ -240,15 +305,28 @@ def manage(request):
         counts["active"] = users.filter(is_active=True).count()
         users = users.filter(Q(username__icontains=term) | Q(first_name__icontains=term) | Q(last_name__icontains=term))
         if params.get("role")=="surgeon":
-            users=users.filter(role=R.DOCTOR,doctor__isnull=False)
+            users=users.filter(role=R.DOCTOR,doctor__profession="surgeon")
         elif params.get("role"):
             users = users.filter(role=params["role"])
         if params.get("state"):
             users = users.filter(is_active=True) if params["state"] == "active" else users.filter(state=params["state"])
-        result = paginate(request, users.order_by("-id").values("id", "username", "first_name", "last_name", "role",
+        ordering = serializers.ChoiceField(choices=["id", "-id", "username", "-username"]).run_validation(params.get("ordering", "-id"))
+        result = paginate(request, users.order_by(ordering).values("id", "username", "first_name", "last_name", "role",
             "hospital__name", "state", "is_active", "license_number", "license_until", "license_reference", "affiliation_reference"), counts)
         ids = [row["id"] for row in result.data["results"] if row["role"] == R.DOCTOR]
         profiles = {u.pk:enrollment.profile(u) for u in users.filter(pk__in=ids)}
+        if actor.role == R.SUPER:
+            support_ids = [row["id"] for row in result.data["results"] if row["role"] == R.MINISTRY]
+            grants = {}
+            for uid, perm in m.User.objects.filter(pk__in=support_ids,
+                    user_permissions__content_type__app_label="care",
+                    user_permissions__codename__in=["view_supportticket", "change_supportticket"]
+                    ).values_list("id", "user_permissions__codename"):
+                grants.setdefault(uid, set()).add(perm)
+            for row in result.data["results"]:
+                if row["role"] == R.MINISTRY:
+                    perms = grants.get(row["id"], set())
+                    row["support_access"] = "resolve" if "change_supportticket" in perms else "view" if perms else "none"
         for row in result.data["results"]:
             row["credentials"] = profiles.get(row["id"],{})
         return result
@@ -280,7 +358,7 @@ def manage(request):
             record.user = account
             m.Audit.objects.create(actor=actor, event="identity_checked", target="proof:" + proof)
         elif op == "patient":
-            flow.require(hasattr(account, "doctor"), "Create the surgeon profile first.")
+            flow.require(hasattr(account, "doctor"), "Create the clinical profile under Doctors and surgeons first.")
             record.assigned_doctor = account.doctor
         else:
             record.clinician = account
@@ -301,6 +379,20 @@ def manage(request):
     user = users.select_for_update().filter(pk=serializers.IntegerField().run_validation(data.get("id"))).first()
     if not user or user == actor:
         raise PermissionDenied()
+    if op == "support_access":
+        require_role(actor, [R.SUPER])
+        flow.require(user.role == R.MINISTRY and user.is_active, "Select an active Ministry account.")
+        level = serializers.ChoiceField(choices=["none", "view", "resolve"]).run_validation(data.get("support_access"))
+        permissions = Permission.objects.filter(content_type__app_label="care",
+            content_type__model="supportticket", codename__in=["view_supportticket","change_supportticket"])
+        user.user_permissions.remove(*permissions)
+        if level == "resolve":
+            user.user_permissions.add(*permissions)
+        elif level == "view":
+            user.user_permissions.add(permissions.get(codename="view_supportticket"))
+        flow.audit(actor, "support_access_" + level, user)
+        flow.notify(user, "account_update")
+        return Response({"detail":"Direct support permissions updated."})
     if op == "renew":
         require_role(actor, [R.MINISTRY])
         flow.require(user.role == R.DOCTOR and user.state == "active", "Select an approved doctor.")

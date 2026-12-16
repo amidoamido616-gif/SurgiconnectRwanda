@@ -45,7 +45,7 @@ ENROLLMENT = fields("role username first_name last_name email phone hospital:int
                     "equipment authorized_staff beds:integer theatres:integer reference", "role")
 CARE = fields("operation waiting:integer id:integer stage status text due image token username expires reference rating:integer", "operation")
 MANAGE = fields("operation id:integer username first_name last_name role hospital:integer email reference until "
-                "license_number record:integer confirmed:boolean","operation")
+                "license_number record:integer confirmed:boolean support_access","operation")
 
 
 @extend_schema(auth=[], responses={200:fields("status database"),503:fields("status database")},
@@ -80,10 +80,11 @@ def canonical(endpoints):
 
 QUERIES = {
     "locations":"province district sector cell",
-    "identity":"view search role state page page_size",
+    "identity":"view search role state ordering page page_size",
     "care":"waiting matches document proxy open",
-    "hospitals":"province", "waiting":"status hospital_id",
-    "appointments":"status", "slots":"open", "replacements":"status",
+    "hospitals":"province active", "rooms":"available", "doctors":"available", "specialties":"public",
+    "resources":"maintenance", "notifications":"read", "registry":"status", "assessments":"status", "support":"status", "waiting":"status hospital_id",
+    "appointments":"status", "referrals":"status", "slots":"open", "replacements":"status",
 }
 ACTIONS = {
     "appointments/{id}/transition":fields("operation reason outcome room:integer surgeon:integer start end campaign:integer","operation"),
@@ -107,10 +108,10 @@ ACTIONS = {
 }
 NO_BODY = {"support/{id}/resolve","notifications/{id}/mark_read","notifications/{id}/mark_unread","auth/resume"}
 NOTES = {
-    "care":"Patient or assigned clinician. Hospital admins handle local complaints, identity checks and grants only. GET without parameters returns a summary. Use waiting for the case, with matches=1 or document ID for options or scans. Use proxy for a reviewed grant. POST operations: progress, instruction, follow_up, message, document, booking_request, complaint, response, survey, pass, check, grant, authorize, revoke.",
-    "identity":"Super administrator, local hospital administrator or Ministry reviewer. GET view is users, history, audit, referral or assessment. POST operation is invite, resend, role, suspend, restore, license, renew, affiliation, reject, link, patient, assessment or referral.",
-    "auth/register":"Public patient, doctor or facility request. Surgeons use doctor with profession=surgeon. Full intake uses intake=full. Hospital administrators may assist patients. No privileged role self-assignment.",
-    "auth/login":"Use username and password. Staff require a current authenticator otp. Remember sets an HttpOnly cookie.",
+    "care":"Patient or assigned clinician. Hospital admins handle local complaints, identity checks and grants only. GET without parameters returns a summary. Use waiting for the case, with matches=1 or document ID for options or scans. Use proxy for a reviewed grant. POST operations: progress, instruction, follow_up, message, document, booking_request, withdraw_booking, cancel_follow_up, complaint, response, survey, pass, check, grant, authorize, revoke. Withdraw an unbooked request or cancel a future reminder with waiting and id. Only its author can cancel it.",
+    "identity":"Super administrator, local hospital administrator or Ministry reviewer. GET view is users, history, audit, referral or assessment. POST operation is invite, resend, role, suspend, restore, license, renew, affiliation, reject, link, patient, assessment, referral or support_access. Super administrators can set direct Ministry support_access to none, view or resolve.",
+    "auth/register":"Public patient, doctor or facility request. Surgeons use doctor with profession=surgeon. Full intake uses intake=full. Use intake=resume_patient with original username, phone and email to resume a pending patient signup. Matching pending patient retries resume the original registration without changing saved details. Hospital administrators may assist patients. No privileged role self-assignment.",
+    "auth/login":"Use a username or unique email address in username, plus the password. Staff require a current authenticator otp. Remember sets an HttpOnly cookie.",
     "auth/resume":"Requires a same-origin request, sc_session cookie and X-SurgiConnect header set to resume.",
     "auth/verify":"Send the challenge and code. Patients also supply a password. Use resend=true to request another code.",
     "auth/reset/complete":"Use purpose password or activation, token and new password. To enrol staff first request enroll=true with the activation token, then submit the authenticator otp.",
@@ -147,7 +148,7 @@ RESPONSES = {
     ("post","auth/login"):SESSION,
     ("get","auth/profile"):PROFILE,
     ("patch","auth/profile"):PROFILE,
-    ("get","care"):{"anyOf":[fields("cases:array alerts:object verified registered linked:boolean grants:array support:array"),
+    ("get","care"):{"anyOf":[fields("cases:array agenda:object alerts:object verified registered linked:boolean grants:array support:array"),
         fields("id:integer status priority name hospital stages:array activity:array appointments:array latest:object"),
         fields("image"),array(fields("id:integer name province district services:array verified covered:boolean"))]},
     ("get","identity"):{"anyOf":[fields("count:integer next previous results:array summary:object"),
@@ -185,6 +186,8 @@ def enrich(result, generator, request, public):
             if path in NO_BODY:
                 op.pop("requestBody",None)
             responses=op["responses"]
+            if group in roles:
+                responses.setdefault("503", {"description":"Database temporarily unavailable."})
             if verb=="post" and "/{id}/" in path and "201" in responses:
                 responses["200"]=responses.pop("201")
             if verb=="post" and path in ("auth/register","identity"):

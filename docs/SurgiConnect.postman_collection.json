@@ -1,0 +1,421 @@
+{
+  "info": {
+    "name": "SurgiConnect | Local equipment CRUD",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json",
+    "description": "Run in order against the isolated assessment database. Uses fictional accounts. Tokens are temporary."
+  },
+  "item": [
+    {
+      "name": "Anonymous request",
+      "request": {
+        "method": "GET",
+        "url": "http://127.0.0.1:8081/api/v1/equipment/",
+        "header": []
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 401\", () => pm.response.to.have.status(401));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Local patient",
+      "request": {
+        "method": "POST",
+        "url": "http://127.0.0.1:8081/api/v1/auth/demo/",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\"role\":\"patient\"}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+              "pm.variables.set(\"patient\",pm.response.json().access);"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Patient cannot add",
+      "request": {
+        "method": "POST",
+        "url": "http://127.0.0.1:8081/api/v1/equipment/",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{patient}}"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\"name\":\"Denied\"}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 403\", () => pm.response.to.have.status(403));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Local ministry",
+      "request": {
+        "method": "POST",
+        "url": "http://127.0.0.1:8081/api/v1/auth/demo/",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\"role\":\"ministry\"}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+              "pm.variables.set(\"staff\",pm.response.json().access);",
+              "pm.variables.set(\"refresh\",pm.response.json().refresh);",
+              "pm.variables.set(\"itemName\",\"Postman-\"+pm.variables.replaceIn(\"{{$guid}}\"));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Blank rejected",
+      "request": {
+        "method": "POST",
+        "url": "http://127.0.0.1:8081/api/v1/equipment/",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{staff}}"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\"name\":\"\"}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 400\", () => pm.response.to.have.status(400));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Create",
+      "request": {
+        "method": "POST",
+        "url": "http://127.0.0.1:8081/api/v1/equipment/",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{staff}}"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\"name\":\"{{itemName}}\"}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 201\", () => pm.response.to.have.status(201));",
+              "pm.variables.set(\"recordId\",pm.response.json().id);"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Read",
+      "request": {
+        "method": "GET",
+        "url": "http://127.0.0.1:8081/api/v1/equipment/{{recordId}}/",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{staff}}"
+          }
+        ]
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+              "pm.test(\"Persisted name\",()=>pm.expect(pm.response.json().name).to.eql(pm.variables.get(\"itemName\")+\"\"));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Replace",
+      "request": {
+        "method": "PUT",
+        "url": "http://127.0.0.1:8081/api/v1/equipment/{{recordId}}/",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{staff}}"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\"name\":\"{{itemName}}-put\"}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+              "pm.test(\"Persisted name\",()=>pm.expect(pm.response.json().name).to.eql(pm.variables.get(\"itemName\")+\"-put\"));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Edit",
+      "request": {
+        "method": "PATCH",
+        "url": "http://127.0.0.1:8081/api/v1/equipment/{{recordId}}/",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{staff}}"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\"name\":\"{{itemName}}-patch\"}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+              "pm.test(\"Persisted name\",()=>pm.expect(pm.response.json().name).to.eql(pm.variables.get(\"itemName\")+\"-patch\"));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Check persistence",
+      "request": {
+        "method": "GET",
+        "url": "http://127.0.0.1:8081/api/v1/equipment/{{recordId}}/",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{staff}}"
+          }
+        ]
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+              "pm.test(\"Persisted name\",()=>pm.expect(pm.response.json().name).to.eql(pm.variables.get(\"itemName\")+\"-patch\"));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Delete synthetic record",
+      "request": {
+        "method": "DELETE",
+        "url": "http://127.0.0.1:8081/api/v1/equipment/{{recordId}}/",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{staff}}"
+          }
+        ]
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 204\", () => pm.response.to.have.status(204));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Verify missing",
+      "request": {
+        "method": "GET",
+        "url": "http://127.0.0.1:8081/api/v1/equipment/{{recordId}}/",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{staff}}"
+          }
+        ]
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 404\", () => pm.response.to.have.status(404));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Sign out",
+      "request": {
+        "method": "POST",
+        "url": "http://127.0.0.1:8081/api/v1/auth/logout/",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{staff}}"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\"refresh\":\"{{refresh}}\"}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 204\", () => pm.response.to.have.status(204));"
+            ]
+          }
+        }
+      ]
+    }
+  ]
+}

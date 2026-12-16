@@ -30,7 +30,7 @@ class Command(BaseCommand):
         m.User.objects.filter(otp_until__lte=timezone.now()).exclude(otp_digest="").update(otp_digest="")
         with transaction.atomic():
             for event in m.CareEvent.objects.select_for_update().filter(
-                    kind="follow_up", reminded=False, due__lte=timezone.now())[:200]:
+                    kind="follow_up", status="sent", reminded=False, due__lte=timezone.now())[:200]:
                 workflows.notify(event.patient.user, "follow_up_due")
                 event.reminded=True
                 event.save(update_fields=["reminded"])

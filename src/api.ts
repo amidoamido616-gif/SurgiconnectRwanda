@@ -76,10 +76,15 @@ export async function request<T>(
           .map(([key, value]) => key + " · " + String(value))
           .join(" / "));
     throw new Error(
-      message ||
-        (response.status >= 500
-          ? "The service is temporarily unavailable."
-          : "The request could not be completed."),
+      (response.status === 403
+        ? "Access denied. "
+        : response.status === 400
+          ? "Validation failed. "
+          : "") +
+        (message ||
+          (response.status >= 500
+            ? "The service is temporarily unavailable."
+            : "The request could not be completed.")),
     );
   }
   return response.status === 204 ? (undefined as T) : response.json();

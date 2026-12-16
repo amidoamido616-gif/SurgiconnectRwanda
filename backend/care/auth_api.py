@@ -37,7 +37,7 @@ def user_info(user):
     from .enrollment import profile as enrollment_info
     info = enrollment_info(user)
     return {"patient_code":user.patient_code, "profession":info.get("profession"), "full_name": user.get_full_name() or user.username, "avatar": user.avatar,
-            "verification": "Verified" if user.state == "active" else "Existing account",
+            "verification": "Training · unverified" if settings.DEMO and user.patient_code and not user.contact_verified else "Verified" if user.state == "active" else "Existing account",
             "id": user.pk, "username": user.username, "role": user.role, "hospital": user.hospital_id, "language": user.language}
 
 
@@ -68,12 +68,24 @@ tokens_schema = inline_serializer(name="LoginResult",fields={
 message_schema = inline_serializer(name="AccountResponse",fields={"detail":serializers.CharField(required=False),
     "secret":serializers.CharField(required=False)})
 
+def login_name(value):
+    identifier = serializers.CharField(max_length=254).run_validation(value)
+    if m.User.objects.filter(username=identifier).exists():
+        return identifier
+    from django.db.models import Q
+    query = Q(username__iexact=identifier)
+    if "@" in identifier:
+        query |= Q(email__iexact=identifier)
+    names = list(m.User.objects.filter(query).values_list("username", flat=True)[:2])
+    return names[0] if len(names) == 1 else identifier
+
+
 @extend_schema(request=inline_serializer(name="LoginInput",fields={"username":serializers.CharField(required=True), "password":serializers.CharField(required=True), "otp":serializers.CharField(required=False)}), responses=tokens_schema)
 @api_view(["POST"])
 @permission_classes([AllowAny])
 @throttle_classes([AuthThrottle])
 def login(request):
-    username = serializers.CharField(max_length=150).run_validation(request.data.get("username"))
+    username = login_name(request.data.get("username"))
     password = serializers.CharField(max_length=256, trim_whitespace=False).run_validation(request.data.get("password"))
     user = authenticate(request, username=username, password=password)
     if not eligible(user):
@@ -166,7 +178,7 @@ def profile(request):
 @throttle_classes([AuthThrottle])
 @transaction.atomic
 def request_reset(request):
-    username = str(request.data.get("username", ""))[:150]
+    username = login_name(request.data.get("username"))
     user = m.User.objects.select_for_update().filter(username=username,is_active=True).first()
     key = uuid.uuid4()
     if user:

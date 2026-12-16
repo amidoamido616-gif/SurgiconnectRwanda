@@ -1,5 +1,11 @@
 import { useEffect, useState, type FormEvent, type ReactNode } from "react";
-import { ArrowLeft, ShieldCheck, UsersRound, MailCheck } from "lucide-react";
+import {
+  ArrowLeft,
+  ShieldCheck,
+  UsersRound,
+  MailCheck,
+  RefreshCw,
+} from "lucide-react";
 import { request, type Session } from "./api";
 
 const names: Record<string, string> = {
@@ -310,6 +316,7 @@ type Row = {
   state: string;
   is_active: boolean;
   hospital__name: string;
+  support_access?: string;
   credentials?: Record<string, string>;
   license_number: string;
   license_reference: string;
@@ -363,6 +370,7 @@ export function Management({ session }: { session: Session }) {
       role: "",
       state: "",
       view: "users",
+      ordering: "-id",
     });
   const [op, choose] = useState(""),
     [row, select] = useState<Row>(),
@@ -458,6 +466,7 @@ export function Management({ session }: { session: Session }) {
   }
   const labels: Record<string, string> = {
     invite: "Invite staff",
+    support_access: "Support permissions",
     assist: "Register a patient",
     renew: "Renew licence",
     license: "Confirm licence",
@@ -508,6 +517,23 @@ export function Management({ session }: { session: Session }) {
             {labels[op]} {row?.username}
           </h3>
           {op === "invite" && <Details />}
+          {op === "support_access" && (
+            <label>
+              Direct support ticket permissions
+              <select
+                name="support_access"
+                defaultValue={row?.support_access || "none"}
+              >
+                <option value="none">No direct grant</option>
+                <option value="view">View tickets</option>
+                <option value="resolve">View and resolve tickets</option>
+              </select>
+              <small>
+                Applies to support requests only. Group permissions remain
+                unchanged.
+              </small>
+            </label>
+          )}
           {op === "assist" && (
             <>
               <label>
@@ -655,6 +681,14 @@ export function Management({ session }: { session: Session }) {
       ) : (
         <>
           <div className="identity-actions">
+            <button
+              type="button"
+              className="btn outline small"
+              onClick={() => bump((n) => n + 1)}
+            >
+              <RefreshCw size={15} />
+              Refresh
+            </button>
             {(admin || local) && button("invite")}
             {local &&
               ["assist", "patient", "link", "assessment", "referral"].map((k) =>
@@ -699,6 +733,18 @@ export function Management({ session }: { session: Session }) {
             </label>
             {!logs && (
               <>
+                <label>
+                  Sort accounts
+                  <select
+                    value={filters.ordering}
+                    onChange={(e) => update({ ordering: e.target.value })}
+                  >
+                    <option value="-id">Newest first</option>
+                    <option value="id">Oldest first</option>
+                    <option value="username">Username A–Z</option>
+                    <option value="-username">Username Z–A</option>
+                  </select>
+                </label>
                 <label>
                   Status
                   <select
@@ -818,6 +864,10 @@ export function Management({ session }: { session: Session }) {
                                         {button("reject", r)}
                                       </>
                                     )}
+                                  {admin &&
+                                    r.role === "ministry" &&
+                                    r.is_active &&
+                                    button("support_access", r)}
                                   {(admin || local) &&
                                     r.is_active &&
                                     button("suspend", r)}

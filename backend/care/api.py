@@ -1,5 +1,5 @@
 from django.core.exceptions import ValidationError as DjangoValidationError
-from django.db import IntegrityError, transaction
+from django.db import IntegrityError, OperationalError, transaction
 from django.db.models import Q
 from django.utils import timezone
 from rest_framework import filters, serializers, viewsets
@@ -32,6 +32,11 @@ class Scoped(viewsets.ModelViewSet):
     ordering_fields = ["id", "created_at"]
     search_fields = ()
     exact_filters = ()
+
+    def handle_exception(self, exc):
+        if isinstance(exc, OperationalError):
+            return Response({"detail": "Database temporarily unavailable. Try again later."}, status=503)
+        return super().handle_exception(exc)
 
     def get_queryset(self):
         user = self.request.user
@@ -90,7 +95,7 @@ class Scoped(viewsets.ModelViewSet):
                 # Django would silently remove many-to-many links on deletion.
                 if isinstance(obj, m.Equipment) and obj.procedure_set.exists():
                     raise ValidationError({"detail": "This equipment is required by a procedure."})
-                if isinstance(obj, m.Specialty) and obj.hospital_set.exists():
+                if isinstance(obj, m.Specialty) and (obj.hospital_set.exists() or m.FacilityRelease.objects.filter(verified_services=obj).exists()):
                     raise ValidationError({"detail": "This specialty is listed by a hospital."})
                 flow.audit(request.user, "deleted", obj)
                 obj.delete()
@@ -135,7 +140,7 @@ class Hospitals(Scoped):
     writers = (m.Role.MINISTRY, m.Role.ADMIN)
     readable = (*STAFF,m.Role.MINISTRY,m.Role.SUPER)
     search_fields = ("name", "district", "province")
-    exact_filters = ("province",)
+    exact_filters = ("province", "active")
 
     def prepare(self, data, instance):
         if self.request.user.role != m.Role.MINISTRY:
@@ -152,6 +157,7 @@ class Catalog(Scoped):
 
 
 class Specialties(Catalog):
+    exact_filters = ("public",)
     queryset = m.Specialty.objects.all()
     serializer_class = serializer(m.Specialty, ["id", "name", "description", "public"])
 
@@ -176,6 +182,7 @@ class Departments(Scoped):
 
 
 class Rooms(Scoped):
+    exact_filters = ("available",)
     queryset = m.Room.objects.all()
     serializer_class = serializer(m.Room, ["id", "hospital", "name", "available"])
     writers = (m.Role.ADMIN,)
@@ -184,6 +191,8 @@ class Rooms(Scoped):
 
 
 class Resources(Scoped):
+    search_fields = ("kind", "equipment__name")
+    exact_filters = ("maintenance",)
     queryset = m.Resource.objects.select_related("equipment")
     serializer_class = serializer(m.Resource, ["id", "hospital", "kind", "equipment", "equipment_name", "quantity", "maintenance"],
                                   labels={"equipment_name": "equipment.name"})
@@ -199,8 +208,9 @@ class Resources(Scoped):
 
 
 class Doctors(Scoped):
+    exact_filters = ("available",)
     queryset = m.Doctor.objects.select_related("user", "specialty")
-    serializer_class = serializer(m.Doctor, ["id", "user", "username", "specialty", "specialty_name", "available"],
+    serializer_class = serializer(m.Doctor, ["id", "user", "username", "specialty", "specialty_name", "available", "profession"], ["profession"],
                                   labels={"username": "user.username", "specialty_name": "specialty.name"})
     staff_scope = "user__hospital_id"
     writers = (m.Role.ADMIN,)
@@ -208,11 +218,14 @@ class Doctors(Scoped):
 
     def prepare(self, data, instance):
         user = data.get("user", instance.user if instance else None)
-        from .security import surgical_provider
-        flow.require(user and surgical_provider(user) and user.hospital_id == self.request.user.hospital_id and user.role == m.Role.DOCTOR,
-                     "Select a surgeon account at your hospital.")
+        from .security import eligible, surgical_provider
+        from .enrollment import profile
+        flow.require(eligible(user) and user.hospital_id == self.request.user.hospital_id and user.role == m.Role.DOCTOR,
+                     "Select an approved doctor or surgeon at your hospital.")
+        profession = "surgeon" if surgical_provider(user) else profile(user).get("profession")
+        flow.require(profession in ("doctor", "surgeon"), "The professional designation must be verified first.")
         flow.require(instance is None or user.pk == instance.user_id, "The linked surgeon account cannot be replaced.")
-        return {}
+        return {"profession": profession}
 
 
 class AccountSerializer(serializers.ModelSerializer):
@@ -249,6 +262,14 @@ class Patients(Scoped):
     def prepare(self, data, instance):
         super().prepare(data, instance)
         doctor = data.get("assigned_doctor", instance.assigned_doctor if instance else None)
+        if not instance:
+            own_profile = m.Doctor.objects.filter(user=self.request.user).first()
+            flow.require(own_profile is not None, "Ask your hospital to set up your clinician profile.")
+            if doctor and doctor != own_profile:
+                raise PermissionDenied("Only your hospital administrator can reassign patients.")
+            doctor = own_profile
+        elif doctor != instance.assigned_doctor:
+            raise PermissionDenied("Use the hospital administrator assignment workflow.")
         account = data.get("user", instance.user if instance else None)
         if not instance and account:
             raise PermissionDenied("Only an authorized administrator may link a verified patient.")
@@ -260,7 +281,7 @@ class Patients(Scoped):
                      "Select a linked patient account at your hospital.")
         if instance:
             flow.require(account == instance.user, "A linked patient account cannot be changed.")
-        return {}
+        return {"assigned_doctor": doctor}
 
 
 class WaitingSerializer(serializers.ModelSerializer):
@@ -341,6 +362,7 @@ class Waiting(Scoped):
             wait.save()
             m.PriorityHistory.objects.create(waiting=wait, priority=wait.priority, clinician=request.user, reason=data["reason"])
             flow.audit(request.user, "clinical_review", wait)
+            flow.notify(wait.patient.user, "clinical_review")
         return Response(self.get_serializer(wait).data)
 
     @action(detail=True, methods=["get"])
@@ -484,6 +506,8 @@ def triage_doctor(hospital):
 
 
 class Referrals(Scoped):
+    search_fields = ("source__name", "destination__name", "waiting__procedure__name")
+    exact_filters = ("status",)
     queryset = m.Referral.objects.select_related("source", "destination", "waiting__procedure")
     serializer_class = serializer(m.Referral, ["id", "waiting", "source", "source_name", "destination", "destination_name",
                                                "status", "created_at", "procedure_name"], ["source", "status"], {
@@ -500,9 +524,9 @@ class Referrals(Scoped):
             qs = self.queryset.filter(Q(source_id=user.hospital_id) | Q(destination_id=user.hospital_id))
             if user.role == m.Role.DOCTOR:
                 qs = qs.filter(Q(waiting__patient__assigned_doctor__user=user) | Q(clinician=user))
-            return qs
-        qs = super().get_queryset()
-        return qs
+            status = self.request.query_params.get("status")
+            return qs.filter(status=status) if status else qs
+        return super().get_queryset()
 
     def perform_create(self, form):
         with transaction.atomic():
@@ -586,12 +610,16 @@ class NotificationSerializer(serializers.ModelSerializer):
 
 
 class Notifications(Scoped):
+    search_fields = ("event",)
     queryset = m.Notification.objects.select_related("recipient")
     serializer_class = NotificationSerializer
 
     def get_queryset(self):
         actor = self.request.user
-        return self.queryset.filter(recipient=actor) if actor.is_authenticated else self.queryset.none()
+        qs = self.queryset.filter(recipient=actor) if actor.is_authenticated else self.queryset.none()
+        if "read" in self.request.query_params:
+            qs = qs.filter(read=serializers.BooleanField().run_validation(self.request.query_params["read"]))
+        return qs
 
     @action(detail=True, methods=["post"])
     def mark_unread(self, request, pk=None):

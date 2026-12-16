@@ -19,6 +19,13 @@ import {
   ArrowUpRight,
   Network,
   ClipboardCheck,
+  Eye,
+  Plus,
+  Pencil,
+  Trash2,
+  RefreshCw,
+  Save,
+  X,
 } from "lucide-react";
 import {
   lazy,
@@ -99,7 +106,7 @@ const titles: Record<string, string> = {
   referrals: "Referrals",
   hospitals: "Hospitals",
   patients: "Patient Records",
-  doctors: "Surgeons",
+  doctors: "Doctors and surgeons",
   accounts: "User Accounts",
   identity: "User management",
   rooms: "Operating Rooms",
@@ -327,7 +334,6 @@ const edits: Record<string, { roles: string[]; fields: Field[] }> = {
       field("phone", "optional"),
       field("district"),
       field("hospital", "number"),
-      field("assigned_doctor", "optional-number"),
     ],
   },
   waiting: {
@@ -447,7 +453,7 @@ function actions(
       field("status", "select", "accepted|rejected"),
       field("response"),
     ]);
-  if (module === "support" && status === "new")
+  if (module === "support" && status === "new" && row.can_resolve === true)
     post("Resolve", "resolve", undefined, []);
   if (module === "waiting" && staff) {
     view("Match hospitals", "matching");
@@ -523,9 +529,25 @@ function actions(
     edit?.roles.includes(role) &&
     !["waiting", "appointments", "referrals", "assessments"].includes(module)
   )
-    result.push({ label: "Edit", path, method: "PATCH", fields: edit.fields });
+    result.push({
+      label: "Edit Record",
+      path,
+      method: module === "specialties" ? "PUT" : "PATCH",
+      fields: edit.fields,
+    });
+  if (
+    module === "hospitals" &&
+    role === "hospital_admin" &&
+    row.id === user.hospital
+  )
+    result.push({
+      label: "Edit description",
+      path,
+      method: "PATCH",
+      fields: [field("description", "optional")],
+    });
   if (edit?.roles.includes(role) && crudModules.has(module))
-    result.push({ label: "Delete", path, method: "DELETE" });
+    result.push({ label: "Delete Record", path, method: "DELETE" });
   return result;
 }
 
@@ -577,7 +599,9 @@ function Input({ spec, initial }: { spec: Field; initial?: unknown }) {
               : value
           }
           required={!type.startsWith("optional") && type !== "ids"}
-          min={type.includes("number") ? 1 : undefined}
+          min={
+            type.includes("number") ? (name === "quantity" ? 0 : 1) : undefined
+          }
         />
       )}
       {type === "datetime-local" && <small>Rwanda time (CAT)</small>}
@@ -618,6 +642,7 @@ export function Portal({ mode, brand }: { mode: string; brand: ReactNode }) {
   const [busy, setBusy] = useState(false);
   const [visible, reveal] = useState(false);
   const [strength, score] = useState(0);
+  const resuming = mode === "#login/finish";
   const [reset, setReset] = useState(mode === "#forgot");
   const [recovery, setRecovery] = useState("");
   const [enrollment, setEnrollment] = useState("");
@@ -728,6 +753,42 @@ export function Portal({ mode, brand }: { mode: string; brand: ReactNode }) {
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const data = Object.fromEntries(new FormData(event.currentTarget));
+    if (resuming) {
+      if (data.password !== data.confirm) {
+        setError("Passwords must match.");
+        return;
+      }
+      void perform(
+        async () => {
+          const result = await request<{ challenge?: string }>(
+            "auth/register/",
+            undefined,
+            "POST",
+            {
+              role: "patient",
+              intake: "resume_patient",
+              username: data.username,
+              phone: data.phone,
+              email: data.email,
+              ...(directory?.demo ? { password: data.password } : {}),
+            },
+          );
+          if (result.challenge) {
+            location.hash = "verify/" + result.challenge + "/patient";
+            return;
+          }
+          logged(
+            await request<Session>("auth/login/", undefined, "POST", {
+              username: data.username,
+              password: data.password,
+              workspace: "patient",
+            }),
+          );
+        },
+        () => {},
+      );
+      return;
+    }
     if (mode.startsWith("#reset/")) {
       const [, purpose, token] = mode.split("/");
       if (data.password !== data.confirm) {
@@ -806,7 +867,8 @@ export function Portal({ mode, brand }: { mode: string; brand: ReactNode }) {
           ministry: "Ministry of Health",
         } as Record<string, string>
       )[mode.split("/")[1]] || "Staff";
-    const patient = ["#patient", "#appointments", "#referrals"].includes(mode);
+    const patient =
+      resuming || ["#patient", "#appointments", "#referrals"].includes(mode);
     return (
       <div className="auth-page">
         <header className="wrap portal-header">
@@ -846,11 +908,17 @@ export function Portal({ mode, brand }: { mode: string; brand: ReactNode }) {
                   ? t(
                       "Reset your password|Hindura ijambobanga|Réinitialiser le mot de passe|Badili nenosiri",
                     )
-                  : patient
-                    ? t(
-                        "Patient Portal|Urubuga rw’umurwayi|Espace patient|Akaunti ya mgonjwa",
-                      )
-                    : staffTitle + " · " + t("Sign in|Injira|Connexion|Ingia")}
+                  : resuming
+                    ? "Finish patient registration"
+                    : mode === "#login"
+                      ? "Sign in to your account"
+                      : patient
+                        ? t(
+                            "Patient Portal|Urubuga rw’umurwayi|Espace patient|Akaunti ya mgonjwa",
+                          )
+                        : staffTitle +
+                          " · " +
+                          t("Sign in|Injira|Connexion|Ingia")}
             </h1>
             <p>
               {accountLink
@@ -911,19 +979,47 @@ export function Portal({ mode, brand }: { mode: string; brand: ReactNode }) {
               </form>
             )}
             <form
+              key={mode}
               className="form-stack"
               hidden={!!recovery && !accountLink}
               onSubmit={submit}
             >
               {!accountLink && (
                 <label>
-                  {t("Username|Izina ry’ukoresha|Identifiant|Jina la mtumiaji")}
+                  {resuming
+                    ? "Original username"
+                    : t(
+                        "Username or email|Izina ry’ukoresha|Identifiant|Jina la mtumiaji",
+                      )}
                   <input name="username" autoComplete="username" required />
                 </label>
               )}
-              {!reset && (
+              {resuming && (
+                <>
+                  <p>
+                    Use the same contact details you entered when registering.
+                    Leave email blank if you did not provide one.
+                  </p>
+                  <label>
+                    Original phone number
+                    <input
+                      name="phone"
+                      type="tel"
+                      required
+                      autoComplete="tel"
+                    />
+                  </label>
+                  <label>
+                    Original email
+                    <input name="email" type="email" autoComplete="email" />
+                  </label>
+                </>
+              )}
+              {!reset && (!resuming || directory?.demo) && (
                 <label>
-                  {t("Password|Ijambobanga|Mot de passe|Nenosiri")}
+                  {resuming
+                    ? "Choose password for local SMS signup"
+                    : t("Password|Ijambobanga|Mot de passe|Nenosiri")}
                   <input
                     type={visible ? "text" : "password"}
                     name="password"
@@ -943,19 +1039,21 @@ export function Portal({ mode, brand }: { mode: string; brand: ReactNode }) {
                       }
                     }}
                     autoComplete={
-                      accountLink ? "new-password" : "current-password"
+                      accountLink || resuming
+                        ? "new-password"
+                        : "current-password"
                     }
                     required
                   />
                 </label>
               )}
-              {!accountLink && !reset && (
+              {!resuming && !accountLink && !reset && (
                 <label>
                   <input type="checkbox" name="remember" /> Remember me on this
                   private device for up to 8 hours
                 </label>
               )}
-              {accountLink && (
+              {(accountLink || (resuming && directory?.demo)) && (
                 <label>
                   Confirm password
                   <input
@@ -1027,16 +1125,21 @@ export function Portal({ mode, brand }: { mode: string; brand: ReactNode }) {
                   Get staff authenticator key
                 </button>
               )}
-              <button className="btn solid" disabled={busy}>
+              <button
+                className="btn solid"
+                disabled={busy || (resuming && !directory)}
+              >
                 {busy
                   ? t("Please wait…|Tegereza…|Patientez…|Subiri…")
-                  : accountLink
-                    ? "Save password"
-                    : reset
-                      ? "Send recovery instructions"
-                      : t("Sign in|Injira|Connexion|Ingia")}
+                  : resuming
+                    ? "Continue registration"
+                    : accountLink
+                      ? "Save password"
+                      : reset
+                        ? "Send recovery instructions"
+                        : t("Sign in|Injira|Connexion|Ingia")}
               </button>
-              {!accountLink && (
+              {!accountLink && !resuming && (
                 <button
                   className="text-btn"
                   type="button"
@@ -1056,10 +1159,19 @@ export function Portal({ mode, brand }: { mode: string; brand: ReactNode }) {
             </form>
             {!accountLink && !reset && !recovery && (
               <div className="form-stack">
-                {patient ? (
-                  <a className="btn outline" href="/#register/patient">
-                    Create patient account
+                {resuming ? (
+                  <a className="btn outline" href="/#login">
+                    Back to sign in
                   </a>
+                ) : patient || mode === "#login" ? (
+                  <>
+                    <a href="/#login/finish">
+                      Finish an incomplete patient registration
+                    </a>
+                    <a className="btn outline" href="/#register/patient">
+                      Create patient account
+                    </a>
+                  </>
                 ) : mode === "#login/doctor" ? (
                   <>
                     <a className="btn outline" href="/#register/surgeon">
@@ -1078,7 +1190,7 @@ export function Portal({ mode, brand }: { mode: string; brand: ReactNode }) {
                 )}
               </div>
             )}
-            {!accountLink && !recovery && directory?.demo && (
+            {!accountLink && !resuming && !recovery && directory?.demo && (
               <div className="demo-options">
                 <h2>Explore with fictional data</h2>
                 {Object.entries(roles)
@@ -1337,7 +1449,10 @@ function Overview({
     Promise.all(
       keys.map(async (key) => [
         key,
-        await request<Page>(key + "/", session.access),
+        await request<Page>(
+          key === "referrals" ? "referrals/?status=pending" : key + "/",
+          session.access,
+        ),
       ]),
     )
       .then((items) => {
@@ -1383,7 +1498,13 @@ function Overview({
             <strong>
               <Counter value={p.count} />
             </strong>
-            <span>{t(translated[key] || titles[key])}</span>
+            <span>
+              {key === "referrals"
+                ? t(
+                    "Pending referrals|Koherezwa gutegerejwe|Transferts en attente",
+                  )
+                : t(translated[key] || titles[key])}
+            </span>
           </button>
         ))}
       </div>
@@ -1396,6 +1517,13 @@ function Overview({
                 "Upcoming appointments|Gahunda zitaha|Prochains rendez-vous|Miadi ijayo",
               )}
             </h3>
+            {!next.length && (
+              <p>
+                {t(
+                  "No upcoming appointments.|Nta gahunda iteganyijwe.|Aucun rendez-vous à venir.",
+                )}
+              </p>
+            )}
             {next.map((r) => (
               <button key={r.id} onClick={() => open("appointments")}>
                 <span>
@@ -1823,13 +1951,29 @@ function Records({ module, session }: { module: string; session: Session }) {
   const [review, confirmAction] = useState(false);
   const [index, setIndex] = useState(1);
   const [query, setQuery] = useState("");
-  const pageSearch = [
-    "referrals",
-    "slots",
-    "notifications",
-    "replacements",
-    "resources",
-  ].includes(module);
+  const pageSearch = ["slots", "replacements"].includes(module);
+  const filters: Record<string, [string, string[]]> = {
+    waiting: ["status", statuses],
+    appointments: [
+      "status",
+      ["scheduled", "confirmed", "in_progress", "completed", "cancelled"],
+    ],
+    referrals: ["status", ["pending", "approved", "rejected"]],
+    registry: ["status", ["pending", "approved", "rejected"]],
+    assessments: ["status", ["pending", "accepted", "rejected"]],
+    support: ["status", ["new", "resolved"]],
+    rooms: ["available", ["available", "unavailable"]],
+    doctors: ["available", ["available", "unavailable"]],
+    hospitals: ["active", ["active", "inactive"]],
+    specialties: ["public", ["public", "private"]],
+    resources: ["maintenance", ["in maintenance", "not in maintenance"]],
+    notifications: ["read", ["read", "unread"]],
+    replacements: [
+      "status",
+      ["suggested", "offered", "accepted", "declined", "expired", "rejected"],
+    ],
+  };
+  const [statusKey, statusOptions] = filters[module] ?? ["status", []];
   const [sort, setSort] = useState("");
   const [status, setStatus] = useState("");
   const [error, setError] = useState("");
@@ -1852,7 +1996,7 @@ function Records({ module, session }: { module: string; session: Session }) {
       search: pageSearch ? "" : query,
       ordering: sort,
     });
-    if (status) params.set("status", status);
+    if (status) params.set(statusKey, status);
     request<Page>(module + "/?" + params, session.access)
       .then((data) => {
         if (current) {
@@ -1917,20 +2061,22 @@ function Records({ module, session }: { module: string; session: Session }) {
           op.method || "POST",
           op.method === "DELETE" ? undefined : { ...op.data, ...values },
         );
-        if (crudModules.has(module)) {
+        if (op.method || op.path === module + "/") {
+          if (op.method && page?.results.length === 1 && index > 1)
+            setIndex(index - 1);
           toast(
             op.method === "DELETE"
-              ? "Record deleted."
-              : op.method === "PATCH"
-                ? "Record updated."
-                : "Record created.",
+              ? "Record deleted successfully."
+              : op.method
+                ? "Record updated successfully."
+                : "Record created successfully.",
           );
-          if (op.method === "DELETE" && page?.results.length === 1 && index > 1)
-            setIndex(index - 1);
+
           if (!op.method) {
             setIndex(1);
             setQuery("");
             setSort("-id");
+            setStatus("");
             const search =
               document.querySelector<HTMLInputElement>("#record-search");
             if (search) search.value = "";
@@ -1943,7 +2089,7 @@ function Records({ module, session }: { module: string; session: Session }) {
       }
     } catch (e) {
       setError((e as Error).message);
-      toast("The change could not be saved. Review the details.", true);
+      toast("Unable to complete operation. Review the details.", true);
     } finally {
       setPending(false);
     }
@@ -1960,7 +2106,7 @@ function Records({ module, session }: { module: string; session: Session }) {
   const allColumns =
     columns[module] ??
     Object.keys(page?.results[0] ?? {}).filter(
-      (key) => !["outcome", "updated_at"].includes(key),
+      (key) => !["outcome", "updated_at", "can_resolve"].includes(key),
     );
   const display = allColumns.filter((k) => !hidden.includes(k));
   const cancel = () => {
@@ -2038,7 +2184,7 @@ function Records({ module, session }: { module: string; session: Session }) {
             <option value="-priority">Clinical priority</option>
           )}
         </select>
-        {["waiting", "appointments"].includes(module) && (
+        {statusOptions.length > 0 && (
           <select
             aria-label="Filter status"
             value={status}
@@ -2048,8 +2194,11 @@ function Records({ module, session }: { module: string; session: Session }) {
             }}
           >
             <option value="">All statuses</option>
-            {statuses.map((value) => (
-              <option value={value} key={value}>
+            {statusOptions.map((value, i) => (
+              <option
+                value={statusKey === "status" ? value : i === 0 ? "1" : "0"}
+                key={value}
+              >
                 {title(value)}
               </option>
             ))}
@@ -2090,6 +2239,15 @@ function Records({ module, session }: { module: string; session: Session }) {
             </div>
           </details>
         )}
+        <button
+          type="button"
+          className="btn outline small"
+          disabled={pending || (!page && !error)}
+          onClick={() => setRefresh((v) => v + 1)}
+        >
+          <RefreshCw size={15} />{" "}
+          {t("Refresh|Vugurura|Actualiser|Onyesha upya")}
+        </button>
         {create && (
           <button
             className="btn solid small"
@@ -2097,14 +2255,14 @@ function Records({ module, session }: { module: string; session: Session }) {
               setError("");
               setActive({
                 action: {
-                  label: "Add record",
+                  label: "Add New Record",
                   path: module + "/",
                   fields: edit.fields,
                 },
               });
             }}
           >
-            {crudModules.has(module) ? "Create record" : "Add record"}
+            <Plus size={16} /> {t("Add New Record|Ongeraho|Ajouter|Ongeza")}
           </button>
         )}
       </div>
@@ -2128,7 +2286,12 @@ function Records({ module, session }: { module: string; session: Session }) {
             }}
             onSubmit={(event) => {
               event.preventDefault();
-              if (!review) {
+              if (
+                !review &&
+                active.action.method !== "DELETE" &&
+                active.action.path !== module + "/" &&
+                !["PUT", "PATCH"].includes(active.action.method || "")
+              ) {
                 confirmAction(true);
                 return;
               }
@@ -2192,12 +2355,29 @@ function Records({ module, session }: { module: string; session: Session }) {
               />
             ))}
             <div className="actions">
-              <button className="btn solid small" disabled={pending}>
-                {pending
-                  ? "Saving…"
-                  : review
-                    ? t("Confirm action|Emeza|Confirmer|Thibitisha")
-                    : t("Review|Suzuma|Vérifier|Kagua")}
+              <button
+                className="btn solid small"
+                data-method={active.action.method}
+                disabled={pending}
+              >
+                {pending ? (
+                  "Saving…"
+                ) : active.action.method === "DELETE" ? (
+                  <>
+                    <Trash2 size={15} />
+                    Confirm Delete
+                  </>
+                ) : active.action.method ||
+                  active.action.path === module + "/" ? (
+                  <>
+                    <Save size={15} />
+                    Save Changes
+                  </>
+                ) : review ? (
+                  t("Confirm action|Emeza|Confirmer|Thibitisha")
+                ) : (
+                  t("Review|Suzuma|Vérifier|Kagua")
+                )}
               </button>
               <button
                 type="button"
@@ -2205,7 +2385,7 @@ function Records({ module, session }: { module: string; session: Session }) {
                 disabled={pending}
                 onClick={cancel}
               >
-                Cancel
+                <X size={15} /> Cancel
               </button>
             </div>
           </form>
@@ -2268,7 +2448,7 @@ function Records({ module, session }: { module: string; session: Session }) {
             ))}
           </dl>
           <button className="btn outline" onClick={() => view(undefined)}>
-            Back to {titles[module]}
+            <ChevronLeft size={16} /> Back to {titles[module]}
           </button>
         </Dialog>
       )}
@@ -2280,27 +2460,37 @@ function Records({ module, session }: { module: string; session: Session }) {
           <button
             className="btn outline"
             onClick={() => {
-              view(choose);
+              void openRecord(choose);
               select(undefined);
             }}
           >
             View details
           </button>
-          {actions(module, choose, session.user).map((op) => (
-            <button
-              key={op.label}
-              className="btn outline"
-              disabled={pending}
-              onClick={() => {
-                select(undefined);
-                setError("");
-                if (op.inspect || op.label === "Mark read") void execute(op);
-                else setActive({ action: op, row: choose });
-              }}
-            >
-              {op.label}
-            </button>
-          ))}
+          {actions(module, choose, session.user)
+            .filter(
+              (op) =>
+                op.inspect || ["appointments", "replacements"].includes(module),
+            )
+            .map((op) => (
+              <button
+                key={op.label}
+                className="btn outline"
+                disabled={pending}
+                onClick={() => {
+                  select(undefined);
+                  setError("");
+                  if (
+                    op.inspect ||
+                    op.label === "Mark read" ||
+                    op.label === "Mark unread"
+                  )
+                    void execute(op);
+                  else setActive({ action: op, row: choose });
+                }}
+              >
+                {op.label}
+              </button>
+            ))}
         </Dialog>
       )}
       {calendar && page && (
@@ -2398,39 +2588,76 @@ function Records({ module, session }: { module: string; session: Session }) {
                     </td>
                   ))}
                   <td data-label="Actions">
-                    {crudModules.has(module) ? (
-                      <div className="crud-actions">
-                        <button
-                          className="btn outline small"
-                          disabled={pending}
-                          onClick={() => void openRecord(row)}
-                        >
-                          {t("View|Reba|Voir|Tazama")}
-                        </button>
-                        {actions(module, row, session.user).map((op) => (
+                    <div className="crud-actions">
+                      <button
+                        className="btn outline small"
+                        disabled={pending}
+                        onClick={() => void openRecord(row)}
+                      >
+                        <Eye size={15} />{" "}
+                        {t("View Details|Reba|Voir les détails|Tazama")}
+                      </button>
+                      {actions(module, row, session.user)
+                        .filter(
+                          (op) =>
+                            op.method ||
+                            (!op.inspect &&
+                              !["appointments", "replacements"].includes(
+                                module,
+                              )),
+                        )
+                        .map((op) => (
                           <button
                             key={op.label}
                             className="btn outline small"
                             data-method={op.method}
                             disabled={pending}
-                            onClick={() => void openRecord(row, op)}
+                            onClick={() => {
+                              if (op.method) void openRecord(row, op);
+                              else if (module === "notifications")
+                                void execute(op);
+                              else {
+                                setError("");
+                                confirmAction(false);
+                                setActive({ action: op, row });
+                              }
+                            }}
                           >
-                            {op.method === "DELETE"
-                              ? t("Delete|Siba|Supprimer|Futa")
-                              : t("Edit|Hindura|Modifier|Hariri")}
+                            {!op.method ? (
+                              <>
+                                <ClipboardCheck size={15} />
+                                {op.label}
+                              </>
+                            ) : op.method === "DELETE" ? (
+                              <>
+                                <Trash2 size={15} />
+                                {t("Delete Record|Siba|Supprimer|Futa")}
+                              </>
+                            ) : (
+                              <>
+                                <Pencil size={15} />
+                                {op.label === "Edit description"
+                                  ? op.label
+                                  : t("Edit Record|Hindura|Modifier|Hariri")}
+                              </>
+                            )}
                           </button>
                         ))}
-                      </div>
-                    ) : (
-                      <button
-                        className="btn outline small"
-                        disabled={pending}
-                        onClick={() => select(row)}
-                      >
-                        {t("Actions|Ibikorwa|Actions|Vitendo")}
-                        <ChevronDown size={14} />
-                      </button>
-                    )}
+                      {actions(module, row, session.user).some(
+                        (op) =>
+                          op.inspect ||
+                          ["appointments", "replacements"].includes(module),
+                      ) && (
+                        <button
+                          className="btn outline small"
+                          disabled={pending}
+                          onClick={() => select(row)}
+                        >
+                          {t("Actions|Ibikorwa|Actions|Vitendo")}{" "}
+                          <ChevronDown size={14} />
+                        </button>
+                      )}
+                    </div>
                   </td>
                 </tr>
               ))}

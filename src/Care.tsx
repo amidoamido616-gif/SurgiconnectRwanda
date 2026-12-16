@@ -5,6 +5,7 @@ import {
   Suspense,
   useCallback,
   type FormEvent,
+  type ReactNode,
 } from "react";
 import { QRCodeSVG } from "qrcode.react";
 import {
@@ -16,6 +17,7 @@ import {
   ShieldCheck,
   MessageSquare,
   Activity,
+  RefreshCw,
 } from "lucide-react";
 import { request, type Facility, type Session } from "./api";
 import { useText } from "./Shared";
@@ -29,6 +31,7 @@ type EventRow = {
   text: string;
   parent?: number;
   sender?: string;
+  own?: boolean;
   status: string;
   due?: string;
   document?: boolean;
@@ -51,6 +54,23 @@ type Summary = {
     procedure__name: string;
     status: string;
   }[];
+  agenda?: {
+    referrals: {
+      id: number;
+      waiting_id: number;
+      destination__name: string;
+      waiting__procedure__name: string;
+      created_at: string;
+    }[];
+    follow_ups: {
+      id: number;
+      waiting_id: number;
+      hospital__name: string;
+      waiting__procedure__name: string;
+      due: string;
+    }[];
+    documents: number;
+  };
   registered: string;
   completed: number;
   fields: number;
@@ -100,6 +120,26 @@ function Track({ item }: { item: Timeline }) {
       <p>
         {item.hospital} · {title(item.status)} · {item.priority}
       </p>
+      {item.latest?.at && (
+        <div className="care-latest">
+          <strong>
+            {t(
+              "Latest recorded stage|Icyiciro giheruka|Dernière étape enregistrée",
+            )}
+          </strong>
+          <span>
+            {t(
+              stages[
+                item.stages.findIndex((s) => s.stage === item.latest.stage)
+              ] || title(item.latest.stage),
+            )}{" "}
+            · {title(item.latest.status)}
+          </span>
+          <small>
+            {item.latest.hospital} · {when(item.latest.at)}
+          </small>
+        </div>
+      )}
       <strong>
         {completed} / {item.stages.length} stages documented as complete
       </strong>
@@ -153,9 +193,41 @@ function Finder({ token, item }: { token: string; item: Timeline }) {
     [district, select] = useState("");
   const choose = useCallback((d: string) => select(d), []);
   useEffect(() => {
-    request<Match[]>("care/?matches=1&waiting=" + item.id, token)
-      .then(set)
-      .catch((e) => fail(e.message));
+    let live = true,
+      pending = false;
+    async function refresh() {
+      if (pending || !live) return;
+      pending = true;
+      try {
+        const options = await request<Match[]>(
+          "care/?matches=1&waiting=" + item.id,
+          token,
+        );
+        if (live) {
+          set(options);
+          fail("");
+          select((old) => (options.some((r) => r.district === old) ? old : ""));
+        }
+      } catch (e) {
+        if (live) {
+          set(undefined);
+          fail((e as Error).message);
+        }
+      } finally {
+        pending = false;
+      }
+    }
+    function check() {
+      if (!document.hidden) void refresh();
+    }
+    void refresh();
+    const timer = setInterval(check, 30000);
+    document.addEventListener("visibilitychange", check);
+    return () => {
+      live = false;
+      clearInterval(timer);
+      document.removeEventListener("visibilitychange", check);
+    };
   }, [token, item.id]);
   const distance = (r: Match) =>
     point
@@ -271,6 +343,113 @@ function Finder({ token, item }: { token: string; item: Timeline }) {
     </section>
   );
 }
+function ActivityList({
+  rows,
+  render,
+  label,
+}: {
+  rows: EventRow[];
+  render: (r: EventRow) => ReactNode;
+  label: string;
+}) {
+  const [search, setSearch] = useState("");
+  const [status, setStatus] = useState("");
+  const [kind, setKind] = useState("");
+  const [ascending, sort] = useState(false);
+  const [page, go] = useState(1);
+  const filtered = rows.filter(
+    (r) =>
+      (!kind || kind === r.kind) &&
+      (!status || r.status === status) &&
+      [r.text, r.sender, title(r.kind), String(r.id)].some((value) =>
+        value?.toLowerCase().includes(search.trim().toLowerCase()),
+      ),
+  );
+  if (ascending) filtered.reverse();
+  const pages = Math.max(1, Math.ceil(filtered.length / 8));
+  const current = Math.min(page, pages);
+  return (
+    <div className="care-list">
+      <div className="toolbar">
+        <input
+          type="search"
+          aria-label={"Search " + label}
+          placeholder={"Search " + label}
+          value={search}
+          onChange={(e) => {
+            setSearch(e.target.value);
+            go(1);
+          }}
+        />
+        <select
+          aria-label={label + " type"}
+          value={kind}
+          onChange={(e) => {
+            setKind(e.target.value);
+            go(1);
+          }}
+        >
+          <option value="">All types</option>
+          {[...new Set(rows.map((r) => r.kind))].map((k) => (
+            <option key={k} value={k}>
+              {title(k)}
+            </option>
+          ))}
+        </select>
+        <select
+          aria-label={label + " status"}
+          value={status}
+          onChange={(e) => {
+            setStatus(e.target.value);
+            go(1);
+          }}
+        >
+          <option value="">All statuses</option>
+          {[...new Set(rows.map((r) => r.status))].map((k) => (
+            <option key={k} value={k}>
+              {title(k)}
+            </option>
+          ))}
+        </select>
+        <select
+          aria-label={"Sort " + label}
+          value={ascending ? "old" : "new"}
+          onChange={(e) => {
+            sort(e.target.value === "old");
+            go(1);
+          }}
+        >
+          <option value="new">Newest first</option>
+          <option value="old">Oldest first</option>
+        </select>
+      </div>
+      {filtered.length === 0 && <p>No matching records.</p>}
+      {filtered.slice((current - 1) * 8, current * 8).map(render)}
+      <div className="toolbar pagination">
+        <small>
+          {filtered.length} recent records · Page {current} of {pages}
+        </small>
+        <button
+          type="button"
+          className="btn outline small"
+          disabled={current === 1}
+          onClick={() => go(current - 1)}
+        >
+          Previous
+        </button>
+        <button
+          type="button"
+          className="btn outline small"
+          disabled={current === pages}
+          onClick={() => go(current + 1)}
+        >
+          Next
+        </button>
+      </div>
+    </div>
+  );
+}
+
 export default function Care({
   session,
   compact = false,
@@ -293,8 +472,15 @@ export default function Care({
     [tab, open] = useState("message"),
     [pass, issue] = useState(""),
     [delegated, read] = useState<Timeline[]>(),
-    [image, preview] = useState("");
+    [scan, preview] = useState<{ caseId: number; image: string }>();
   const id = selected || data?.cases?.[0]?.id;
+  const image = scan && scan.caseId === id ? scan.image : "";
+  function selectCase(value: number) {
+    pick(value);
+    preview(undefined);
+    show("");
+    fail("");
+  }
   useEffect(() => {
     let live = true,
       loading = false;
@@ -311,9 +497,13 @@ export default function Care({
             "care/?waiting=" + id + (first ? "&open=1" : ""),
             token,
           );
-          if (live) view(value);
+          if (live) {
+            view(value);
+            if (!first) fail("");
+          }
         } else {
           view(undefined);
+          preview(undefined);
           if (selected) pick(0);
         }
       } catch (e) {
@@ -346,6 +536,8 @@ export default function Care({
       op = String(body.operation);
     if (
       [
+        "withdraw_booking",
+        "cancel_follow_up",
         "grant",
         "authorize",
         "revoke",
@@ -404,15 +596,43 @@ export default function Care({
         {r.sender} · {when(r.at)} · {title(r.status)}
       </small>
       <p>{r.text}</p>
-      {r.due && <p>Reminder {when(r.due)}</p>}
-      {r.document && (
+      {r.due && (
+        <p>
+          {r.status === "cancelled" ? "Cancelled reminder" : "Reminder"}{" "}
+          {when(r.due)}
+        </p>
+      )}
+      {!compact &&
+        r.own &&
+        r.status === "sent" &&
+        patient &&
+        r.kind === "booking_request" &&
+        !detail?.appointments.length && (
+          <form onSubmit={submit}>
+            <input type="hidden" name="id" value={r.id} />
+            {action("withdraw_booking", "Withdraw booking request")}
+          </form>
+        )}
+      {!compact &&
+        r.own &&
+        r.status === "sent" &&
+        doctor &&
+        r.kind === "follow_up" &&
+        r.due &&
+        Date.parse(r.due) > Date.now() && (
+          <form onSubmit={submit}>
+            <input type="hidden" name="id" value={r.id} />
+            {action("cancel_follow_up", "Cancel follow-up reminder")}
+          </form>
+        )}
+      {r.document && id !== undefined && (
         <button
           onClick={() =>
             request<{ image: string }>(
               "care/?waiting=" + id + "&document=" + r.id,
               token,
             )
-              .then((x) => preview(x.image))
+              .then((x) => preview({ caseId: id, image: x.image }))
               .catch((e) => fail(e.message))
           }
         >
@@ -450,6 +670,21 @@ export default function Care({
         <p role="alert" className="error">
           {error}
         </p>
+      )}
+      {!compact && (
+        <div>
+          <button
+            type="button"
+            className="btn outline small"
+            disabled={busy}
+            onClick={() => {
+              fail("");
+              reload((v) => v + 1);
+            }}
+          >
+            <RefreshCw size={15} /> Refresh
+          </button>
+        </div>
       )}
       {notice && (
         <p role="status" className="notice">
@@ -507,19 +742,70 @@ export default function Care({
           </form>
         </section>
       )}
+      {patient && data.agenda && data.linked && (
+        <section>
+          <h3>
+            <Clock />
+            {t("Your care plan|Gahunda yawe|Votre plan de soins")}
+          </h3>
+          <div className="care-agenda">
+            <div>
+              <strong>
+                {t(
+                  "Pending referrals|Koherezwa gutegerejwe|Transferts en attente",
+                )}{" "}
+                · {data.agenda.referrals.length}
+              </strong>
+              {data.agenda.referrals.map((r) => (
+                <button
+                  type="button"
+                  key={r.id}
+                  onClick={() => selectCase(r.waiting_id)}
+                >
+                  {r.waiting__procedure__name} · {r.destination__name}
+                  <small>{when(r.created_at)}</small>
+                </button>
+              ))}
+            </div>
+            <div>
+              <strong>
+                {t("Next follow-ups|Gukurikirana|Prochains suivis")}
+              </strong>
+              {!data.agenda.follow_ups.length && (
+                <small>
+                  {t("No reminders scheduled|Nta rwibutso|Aucun rappel prévu")}
+                </small>
+              )}
+              {data.agenda.follow_ups.map((r) => (
+                <button
+                  type="button"
+                  key={r.id}
+                  onClick={() => selectCase(r.waiting_id)}
+                >
+                  {r.waiting__procedure__name} · {r.hospital__name}
+                  <small>{when(r.due)}</small>
+                </button>
+              ))}
+            </div>
+            <div>
+              <strong>
+                {t("Medical documents|Inyandiko z’ubuvuzi|Documents médicaux")}{" "}
+                · {data.agenda.documents}
+              </strong>
+              <small>
+                {t(
+                  "Select a record to view its activity.|Hitamo dosiye urebe amakuru.|Sélectionnez un dossier pour voir son activité.",
+                )}
+              </small>
+            </div>
+          </div>
+        </section>
+      )}
       {data.cases.length > 0 && (
         <>
           <label>
             {t("Surgical record|Dosiye|Dossier chirurgical")}
-            <select
-              value={id}
-              onChange={(e) => {
-                pick(+e.target.value);
-                preview("");
-                show("");
-                fail("");
-              }}
-            >
+            <select value={id} onChange={(e) => selectCase(+e.target.value)}>
               {data.cases.map((c) => (
                 <option key={c.id} value={c.id}>
                   {c.patient__full_name} · {c.procedure__name} · #{c.id}
@@ -619,7 +905,9 @@ export default function Care({
                 )}
                 {image && (
                   <>
-                    <button onClick={() => preview("")}>Close document</button>
+                    <button onClick={() => preview(undefined)}>
+                      Close document
+                    </button>
                     <img
                       src={"data:image/png;base64," + image}
                       alt="Medical scan"
@@ -627,7 +915,16 @@ export default function Care({
                   </>
                 )}
                 {!current.activity.length && <p>No care notes yet.</p>}
-                {current.activity.slice(0, compact ? 3 : undefined).map(note)}
+                {compact
+                  ? current.activity.slice(0, 3).map(note)
+                  : current.activity.length > 0 && (
+                      <ActivityList
+                        key={current.id}
+                        rows={current.activity}
+                        render={note}
+                        label="care activity"
+                      />
+                    )}
               </section>
               {patient && !compact && (
                 <Finder key={id} item={current} token={token} />
@@ -682,7 +979,11 @@ export default function Care({
                   Complaints and responses
                 </h3>
                 {data.support.length ? (
-                  data.support.map(note)
+                  <ActivityList
+                    rows={data.support}
+                    render={note}
+                    label="complaints"
+                  />
                 ) : (
                   <p>No complaints.</p>
                 )}

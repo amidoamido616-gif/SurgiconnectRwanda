@@ -44,6 +44,8 @@ paths:
               schema:
                 $ref: '#/components/schemas/PaginatedAccountList'
           description: ''
+        '503':
+          description: Database temporarily unavailable.
         '400':
           description: Invalid input, invalid transition or invalid filter.
         '401':
@@ -72,6 +74,8 @@ paths:
               schema:
                 $ref: '#/components/schemas/Account'
           description: ''
+        '503':
+          description: Database temporarily unavailable.
         '400':
           description: Invalid input, invalid transition or invalid filter.
         '401':
@@ -124,6 +128,8 @@ paths:
               schema:
                 $ref: '#/components/schemas/PaginatedAppointmentList'
           description: ''
+        '503':
+          description: Database temporarily unavailable.
         '400':
           description: Invalid input, invalid transition or invalid filter.
         '401':
@@ -169,6 +175,8 @@ paths:
               schema:
                 $ref: '#/components/schemas/Appointment'
           description: ''
+        '503':
+          description: Database temporarily unavailable.
         '400':
           description: Invalid input, invalid transition or invalid filter.
         '401':
@@ -198,6 +206,8 @@ paths:
               schema:
                 $ref: '#/components/schemas/Appointment'
           description: ''
+        '503':
+          description: Database temporarily unavailable.
         '400':
           description: Invalid input, invalid transition or invalid filter.
         '401':
@@ -239,6 +249,8 @@ paths:
                     created_at:
                       type: string
           description: ''
+        '503':
+          description: Database temporarily unavailable.
         '400':
           description: Invalid input, invalid transition or invalid filter.
         '401':
@@ -294,6 +306,8 @@ paths:
               schema:
                 $ref: '#/components/schemas/Appointment'
           description: ''
+        '503':
+          description: Database temporarily unavailable.
         '400':
           description: Invalid input, invalid transition or invalid filter.
         '401':
@@ -331,6 +345,10 @@ paths:
         required: false
         in: query
         description: A search term.
+        schema:
+          type: string
+      - name: status
+        in: query
         schema:
           type: string
       tags:
@@ -501,6 +519,8 @@ paths:
               schema:
                 $ref: '#/components/schemas/PaginatedAuditList'
           description: ''
+        '503':
+          description: Database temporarily unavailable.
         '400':
           description: Invalid input, invalid transition or invalid filter.
         '401':
@@ -529,6 +549,8 @@ paths:
               schema:
                 $ref: '#/components/schemas/Audit'
           description: ''
+        '503':
+          description: Database temporarily unavailable.
         '400':
           description: Invalid input, invalid transition or invalid filter.
         '401':
@@ -670,8 +692,8 @@ paths:
         '429':
           description: Request throttled.
       summary: Auth login create
-      description: Use username and password. Staff require a current authenticator
-        otp. Remember sets an HttpOnly cookie.
+      description: Use a username or unique email address in username, plus the password.
+        Staff require a current authenticator otp. Remember sets an HttpOnly cookie.
   /api/v1/auth/logout/:
     post:
       operationId: auth_logout_create
@@ -1072,8 +1094,11 @@ paths:
           description: Request throttled.
       summary: Auth register create
       description: Public patient, doctor or facility request. Surgeons use doctor
-        with profession=surgeon. Full intake uses intake=full. Hospital administrators
-        may assist patients. No privileged role self-assignment.
+        with profession=surgeon. Full intake uses intake=full. Use intake=resume_patient
+        with original username, phone and email to resume a pending patient signup.
+        Matching pending patient retries resume the original registration without
+        changing saved details. Hospital administrators may assist patients. No privileged
+        role self-assignment.
   /api/v1/auth/reset/:
     post:
       operationId: auth_reset_create
@@ -1290,6 +1315,8 @@ paths:
               schema:
                 $ref: '#/components/schemas/PaginatedCampaignList'
           description: ''
+        '503':
+          description: Database temporarily unavailable.
         '400':
           description: Invalid input, invalid transition or invalid filter.
         '401':
@@ -1322,6 +1349,8 @@ paths:
               schema:
                 $ref: '#/components/schemas/Campaign'
           description: ''
+        '503':
+          description: Database temporarily unavailable.
         '400':
           description: Invalid input, invalid transition or invalid filter.
         '401':
@@ -1351,6 +1380,8 @@ paths:
               schema:
                 $ref: '#/components/schemas/Campaign'
           description: ''
+        '503':
+          description: Database temporarily unavailable.
         '400':
           description: Invalid input, invalid transition or invalid filter.
         '401':
@@ -1392,6 +1423,8 @@ paths:
               schema:
                 $ref: '#/components/schemas/Campaign'
           description: ''
+        '503':
+          description: Database temporarily unavailable.
         '400':
           description: Invalid input, invalid transition or invalid filter.
         '401':
@@ -1433,6 +1466,8 @@ paths:
               schema:
                 $ref: '#/components/schemas/Campaign'
           description: ''
+        '503':
+          description: Database temporarily unavailable.
         '400':
           description: Invalid input, invalid transition or invalid filter.
         '401':
@@ -1471,6 +1506,8 @@ paths:
                     total:
                       type: integer
           description: ''
+        '503':
+          description: Database temporarily unavailable.
         '400':
           description: Invalid input, invalid transition or invalid filter.
         '401':
@@ -1499,6 +1536,8 @@ paths:
                       type: array
                       items:
                         type: object
+                    agenda:
+                      type: object
                     alerts:
                       type: object
                     verified:
@@ -1577,8 +1616,10 @@ paths:
         identity checks and grants only. GET without parameters returns a summary.
         Use waiting for the case, with matches=1 or document ID for options or scans.
         Use proxy for a reviewed grant. POST operations: progress, instruction, follow_up,
-        message, document, booking_request, complaint, response, survey, pass, check,
-        grant, authorize, revoke.'
+        message, document, booking_request, withdraw_booking, cancel_follow_up, complaint,
+        response, survey, pass, check, grant, authorize, revoke. Withdraw an unbooked
+        request or cancel a future reminder with waiting and id. Only its author can
+        cancel it.'
       parameters:
       - name: waiting
         in: query
@@ -1690,8 +1731,10 @@ paths:
         identity checks and grants only. GET without parameters returns a summary.
         Use waiting for the case, with matches=1 or document ID for options or scans.
         Use proxy for a reviewed grant. POST operations: progress, instruction, follow_up,
-        message, document, booking_request, complaint, response, survey, pass, check,
-        grant, authorize, revoke.'
+        message, document, booking_request, withdraw_booking, cancel_follow_up, complaint,
+        response, survey, pass, check, grant, authorize, revoke. Withdraw an unbooked
+        request or cancel a future reminder with waiting and id. Only its author can
+        cancel it.'
   /api/v1/departments/:
     get:
       operationId: departments_list
@@ -1731,6 +1774,8 @@ paths:
               schema:
                 $ref: '#/components/schemas/PaginatedDepartmentList'
           description: ''
+        '503':
+          description: Database temporarily unavailable.
         '400':
           description: Invalid input, invalid transition or invalid filter.
         '401':
@@ -1763,6 +1808,8 @@ paths:
               schema:
                 $ref: '#/components/schemas/Department'
           description: ''
+        '503':
+          description: Database temporarily unavailable.
         '400':
           description: Invalid input, invalid transition or invalid filter.
         '401':
@@ -1792,6 +1839,8 @@ paths:
               schema:
                 $ref: '#/components/schemas/Department'
           description: ''
+        '503':
+          description: Database temporarily unavailable.
         '400':
           description: Invalid input, invalid transition or invalid filter.
         '401':
@@ -1833,6 +1882,8 @@ paths:
               schema:
                 $ref: '#/components/schemas/Department'
           description: ''
+        '503':
+          description: Database temporarily unavailable.
         '400':
           description: Invalid input, invalid transition or invalid filter.
         '401':
@@ -1874,6 +1925,8 @@ paths:
               schema:
                 $ref: '#/components/schemas/Department'
           description: ''
+        '503':
+          description: Database temporarily unavailable.
         '400':
           description: Invalid input, invalid transition or invalid filter.
         '401':
@@ -1900,6 +1953,8 @@ paths:
       responses:
         '204':
           description: No response body
+        '503':
+          description: Database temporarily unavailable.
         '400':
           description: Invalid input, invalid transition or invalid filter.
         '401':
@@ -1938,6 +1993,10 @@ paths:
         description: A search term.
         schema:
           type: string
+      - name: available
+        in: query
+        schema:
+          type: string
       tags:
       - doctors
       security:
@@ -1949,6 +2008,8 @@ paths:
               schema:
                 $ref: '#/components/schemas/PaginatedDoctorList'
           description: ''
+        '503':
+          description: Database temporarily unavailable.
         '400':
           description: Invalid input, invalid transition or invalid filter.
         '401':
@@ -1981,6 +2042,8 @@ paths:
               schema:
                 $ref: '#/components/schemas/Doctor'
           description: ''
+        '503':
+          description: Database temporarily unavailable.
         '400':
           description: Invalid input, invalid transition or invalid filter.
         '401':
@@ -2010,6 +2073,8 @@ paths:
               schema:
                 $ref: '#/components/schemas/Doctor'
           description: ''
+        '503':
+          description: Database temporarily unavailable.
         '400':
           description: Invalid input, invalid transition or invalid filter.
         '401':
@@ -2051,6 +2116,8 @@ paths:
               schema:
                 $ref: '#/components/schemas/Doctor'
           description: ''
+        '503':
+          description: Database temporarily unavailable.
         '400':
           description: Invalid input, invalid transition or invalid filter.
         '401':
@@ -2092,6 +2159,8 @@ paths:
               schema:
                 $ref: '#/components/schemas/Doctor'
           description: ''
+        '503':
+          description: Database temporarily unavailable.
         '400':
           description: Invalid input, invalid transition or invalid filter.
         '401':
@@ -2141,6 +2210,8 @@ paths:
               schema:
                 $ref: '#/components/schemas/PaginatedEquipmentList'
           description: ''
+        '503':
+          description: Database temporarily unavailable.
         '400':
           description: Invalid input, invalid transition or invalid filter.
         '401':
@@ -2178,6 +2249,8 @@ paths:
                 id: 17
                 name: Training monitor
           description: ''
+        '503':
+          description: Database temporarily unavailable.
         '400':
           description: Invalid input, invalid transition or invalid filter.
         '401':
@@ -2207,6 +2280,8 @@ paths:
               schema:
                 $ref: '#/components/schemas/Equipment'
           description: ''
+        '503':
+          description: Database temporarily unavailable.
         '400':
           description: Invalid input, invalid transition or invalid filter.
         '401':
@@ -2253,6 +2328,8 @@ paths:
                 id: 17
                 name: Updated training monitor
           description: ''
+        '503':
+          description: Database temporarily unavailable.
         '400':
           description: Invalid input, invalid transition or invalid filter.
         '401':
@@ -2299,6 +2376,8 @@ paths:
                 id: 17
                 name: Updated training monitor
           description: ''
+        '503':
+          description: Database temporarily unavailable.
         '400':
           description: Invalid input, invalid transition or invalid filter.
         '401':
@@ -2325,6 +2404,8 @@ paths:
       responses:
         '204':
           description: No response body
+        '503':
+          description: Database temporarily unavailable.
         '400':
           description: Invalid input, invalid transition or invalid filter.
         '401':
@@ -2401,6 +2482,10 @@ paths:
         in: query
         schema:
           type: string
+      - name: active
+        in: query
+        schema:
+          type: string
       tags:
       - hospitals
       security:
@@ -2412,6 +2497,8 @@ paths:
               schema:
                 $ref: '#/components/schemas/PaginatedHospitalList'
           description: ''
+        '503':
+          description: Database temporarily unavailable.
         '400':
           description: Invalid input, invalid transition or invalid filter.
         '401':
@@ -2444,6 +2531,8 @@ paths:
               schema:
                 $ref: '#/components/schemas/Hospital'
           description: ''
+        '503':
+          description: Database temporarily unavailable.
         '400':
           description: Invalid input, invalid transition or invalid filter.
         '401':
@@ -2473,6 +2562,8 @@ paths:
               schema:
                 $ref: '#/components/schemas/Hospital'
           description: ''
+        '503':
+          description: Database temporarily unavailable.
         '400':
           description: Invalid input, invalid transition or invalid filter.
         '401':
@@ -2514,6 +2605,8 @@ paths:
               schema:
                 $ref: '#/components/schemas/Hospital'
           description: ''
+        '503':
+          description: Database temporarily unavailable.
         '400':
           description: Invalid input, invalid transition or invalid filter.
         '401':
@@ -2555,6 +2648,8 @@ paths:
               schema:
                 $ref: '#/components/schemas/Hospital'
           description: ''
+        '503':
+          description: Database temporarily unavailable.
         '400':
           description: Invalid input, invalid transition or invalid filter.
         '401':
@@ -2606,7 +2701,8 @@ paths:
       description: Super administrator, local hospital administrator or Ministry reviewer.
         GET view is users, history, audit, referral or assessment. POST operation
         is invite, resend, role, suspend, restore, license, renew, affiliation, reject,
-        link, patient, assessment or referral.
+        link, patient, assessment, referral or support_access. Super administrators
+        can set direct Ministry support_access to none, view or resolve.
       parameters:
       - name: view
         in: query
@@ -2621,6 +2717,10 @@ paths:
         schema:
           type: string
       - name: state
+        in: query
+        schema:
+          type: string
+      - name: ordering
         in: query
         schema:
           type: string
@@ -2669,6 +2769,8 @@ paths:
                   type: integer
                 confirmed:
                   type: boolean
+                support_access:
+                  type: string
               required:
               - operation
       security:
@@ -2695,7 +2797,8 @@ paths:
       description: Super administrator, local hospital administrator or Ministry reviewer.
         GET view is users, history, audit, referral or assessment. POST operation
         is invite, resend, role, suspend, restore, license, renew, affiliation, reject,
-        link, patient, assessment or referral.
+        link, patient, assessment, referral or support_access. Super administrators
+        can set direct Ministry support_access to none, view or resolve.
   /api/v1/locations/:
     get:
       operationId: locations_retrieve
@@ -2761,6 +2864,10 @@ paths:
         description: A search term.
         schema:
           type: string
+      - name: read
+        in: query
+        schema:
+          type: string
       tags:
       - notifications
       security:
@@ -2772,6 +2879,8 @@ paths:
               schema:
                 $ref: '#/components/schemas/PaginatedNotificationList'
           description: ''
+        '503':
+          description: Database temporarily unavailable.
         '400':
           description: Invalid input, invalid transition or invalid filter.
         '401':
@@ -2800,6 +2909,8 @@ paths:
               schema:
                 $ref: '#/components/schemas/Notification'
           description: ''
+        '503':
+          description: Database temporarily unavailable.
         '400':
           description: Invalid input, invalid transition or invalid filter.
         '401':
@@ -2830,6 +2941,8 @@ paths:
               schema:
                 $ref: '#/components/schemas/Notification'
           description: ''
+        '503':
+          description: Database temporarily unavailable.
         '400':
           description: Invalid input, invalid transition or invalid filter.
         '401':
@@ -2860,6 +2973,8 @@ paths:
               schema:
                 $ref: '#/components/schemas/Notification'
           description: ''
+        '503':
+          description: Database temporarily unavailable.
         '400':
           description: Invalid input, invalid transition or invalid filter.
         '401':
@@ -2908,6 +3023,8 @@ paths:
               schema:
                 $ref: '#/components/schemas/PaginatedPatientList'
           description: ''
+        '503':
+          description: Database temporarily unavailable.
         '400':
           description: Invalid input, invalid transition or invalid filter.
         '401':
@@ -2940,6 +3057,8 @@ paths:
               schema:
                 $ref: '#/components/schemas/Patient'
           description: ''
+        '503':
+          description: Database temporarily unavailable.
         '400':
           description: Invalid input, invalid transition or invalid filter.
         '401':
@@ -2969,6 +3088,8 @@ paths:
               schema:
                 $ref: '#/components/schemas/Patient'
           description: ''
+        '503':
+          description: Database temporarily unavailable.
         '400':
           description: Invalid input, invalid transition or invalid filter.
         '401':
@@ -3010,6 +3131,8 @@ paths:
               schema:
                 $ref: '#/components/schemas/Patient'
           description: ''
+        '503':
+          description: Database temporarily unavailable.
         '400':
           description: Invalid input, invalid transition or invalid filter.
         '401':
@@ -3051,6 +3174,8 @@ paths:
               schema:
                 $ref: '#/components/schemas/Patient'
           description: ''
+        '503':
+          description: Database temporarily unavailable.
         '400':
           description: Invalid input, invalid transition or invalid filter.
         '401':
@@ -3135,6 +3260,8 @@ paths:
               schema:
                 $ref: '#/components/schemas/PaginatedProcedureList'
           description: ''
+        '503':
+          description: Database temporarily unavailable.
         '400':
           description: Invalid input, invalid transition or invalid filter.
         '401':
@@ -3167,6 +3294,8 @@ paths:
               schema:
                 $ref: '#/components/schemas/Procedure'
           description: ''
+        '503':
+          description: Database temporarily unavailable.
         '400':
           description: Invalid input, invalid transition or invalid filter.
         '401':
@@ -3196,6 +3325,8 @@ paths:
               schema:
                 $ref: '#/components/schemas/Procedure'
           description: ''
+        '503':
+          description: Database temporarily unavailable.
         '400':
           description: Invalid input, invalid transition or invalid filter.
         '401':
@@ -3237,6 +3368,8 @@ paths:
               schema:
                 $ref: '#/components/schemas/Procedure'
           description: ''
+        '503':
+          description: Database temporarily unavailable.
         '400':
           description: Invalid input, invalid transition or invalid filter.
         '401':
@@ -3278,6 +3411,8 @@ paths:
               schema:
                 $ref: '#/components/schemas/Procedure'
           description: ''
+        '503':
+          description: Database temporarily unavailable.
         '400':
           description: Invalid input, invalid transition or invalid filter.
         '401':
@@ -3304,6 +3439,8 @@ paths:
       responses:
         '204':
           description: No response body
+        '503':
+          description: Database temporarily unavailable.
         '400':
           description: Invalid input, invalid transition or invalid filter.
         '401':
@@ -3358,6 +3495,10 @@ paths:
         description: A search term.
         schema:
           type: string
+      - name: status
+        in: query
+        schema:
+          type: string
       tags:
       - referrals
       security:
@@ -3369,6 +3510,8 @@ paths:
               schema:
                 $ref: '#/components/schemas/PaginatedReferralList'
           description: ''
+        '503':
+          description: Database temporarily unavailable.
         '400':
           description: Invalid input, invalid transition or invalid filter.
         '401':
@@ -3412,6 +3555,8 @@ paths:
                 source: 1
                 status: pending
           description: ''
+        '503':
+          description: Database temporarily unavailable.
         '400':
           description: Invalid input, invalid transition or invalid filter.
         '401':
@@ -3441,6 +3586,8 @@ paths:
               schema:
                 $ref: '#/components/schemas/Referral'
           description: ''
+        '503':
+          description: Database temporarily unavailable.
         '400':
           description: Invalid input, invalid transition or invalid filter.
         '401':
@@ -3482,6 +3629,8 @@ paths:
               schema:
                 $ref: '#/components/schemas/Referral'
           description: ''
+        '503':
+          description: Database temporarily unavailable.
         '400':
           description: Invalid input, invalid transition or invalid filter.
         '401':
@@ -3517,6 +3666,10 @@ paths:
         required: false
         in: query
         description: A search term.
+        schema:
+          type: string
+      - name: status
+        in: query
         schema:
           type: string
       tags:
@@ -3705,6 +3858,8 @@ paths:
               schema:
                 $ref: '#/components/schemas/PaginatedReplacementList'
           description: ''
+        '503':
+          description: Database temporarily unavailable.
         '400':
           description: Invalid input, invalid transition or invalid filter.
         '401':
@@ -3733,6 +3888,8 @@ paths:
               schema:
                 $ref: '#/components/schemas/Replacement'
           description: ''
+        '503':
+          description: Database temporarily unavailable.
         '400':
           description: Invalid input, invalid transition or invalid filter.
         '401':
@@ -3774,6 +3931,8 @@ paths:
               schema:
                 $ref: '#/components/schemas/Replacement'
           description: ''
+        '503':
+          description: Database temporarily unavailable.
         '400':
           description: Invalid input, invalid transition or invalid filter.
         '401':
@@ -3880,6 +4039,10 @@ paths:
         description: A search term.
         schema:
           type: string
+      - name: maintenance
+        in: query
+        schema:
+          type: string
       tags:
       - resources
       security:
@@ -3891,6 +4054,8 @@ paths:
               schema:
                 $ref: '#/components/schemas/PaginatedResourceList'
           description: ''
+        '503':
+          description: Database temporarily unavailable.
         '400':
           description: Invalid input, invalid transition or invalid filter.
         '401':
@@ -3923,6 +4088,8 @@ paths:
               schema:
                 $ref: '#/components/schemas/Resource'
           description: ''
+        '503':
+          description: Database temporarily unavailable.
         '400':
           description: Invalid input, invalid transition or invalid filter.
         '401':
@@ -3952,6 +4119,8 @@ paths:
               schema:
                 $ref: '#/components/schemas/Resource'
           description: ''
+        '503':
+          description: Database temporarily unavailable.
         '400':
           description: Invalid input, invalid transition or invalid filter.
         '401':
@@ -3993,6 +4162,8 @@ paths:
               schema:
                 $ref: '#/components/schemas/Resource'
           description: ''
+        '503':
+          description: Database temporarily unavailable.
         '400':
           description: Invalid input, invalid transition or invalid filter.
         '401':
@@ -4034,6 +4205,8 @@ paths:
               schema:
                 $ref: '#/components/schemas/Resource'
           description: ''
+        '503':
+          description: Database temporarily unavailable.
         '400':
           description: Invalid input, invalid transition or invalid filter.
         '401':
@@ -4060,6 +4233,8 @@ paths:
       responses:
         '204':
           description: No response body
+        '503':
+          description: Database temporarily unavailable.
         '400':
           description: Invalid input, invalid transition or invalid filter.
         '401':
@@ -4098,6 +4273,10 @@ paths:
         description: A search term.
         schema:
           type: string
+      - name: available
+        in: query
+        schema:
+          type: string
       tags:
       - rooms
       security:
@@ -4109,6 +4288,8 @@ paths:
               schema:
                 $ref: '#/components/schemas/PaginatedRoomList'
           description: ''
+        '503':
+          description: Database temporarily unavailable.
         '400':
           description: Invalid input, invalid transition or invalid filter.
         '401':
@@ -4141,6 +4322,8 @@ paths:
               schema:
                 $ref: '#/components/schemas/Room'
           description: ''
+        '503':
+          description: Database temporarily unavailable.
         '400':
           description: Invalid input, invalid transition or invalid filter.
         '401':
@@ -4170,6 +4353,8 @@ paths:
               schema:
                 $ref: '#/components/schemas/Room'
           description: ''
+        '503':
+          description: Database temporarily unavailable.
         '400':
           description: Invalid input, invalid transition or invalid filter.
         '401':
@@ -4211,6 +4396,8 @@ paths:
               schema:
                 $ref: '#/components/schemas/Room'
           description: ''
+        '503':
+          description: Database temporarily unavailable.
         '400':
           description: Invalid input, invalid transition or invalid filter.
         '401':
@@ -4252,6 +4439,8 @@ paths:
               schema:
                 $ref: '#/components/schemas/Room'
           description: ''
+        '503':
+          description: Database temporarily unavailable.
         '400':
           description: Invalid input, invalid transition or invalid filter.
         '401':
@@ -4278,6 +4467,8 @@ paths:
       responses:
         '204':
           description: No response body
+        '503':
+          description: Database temporarily unavailable.
         '400':
           description: Invalid input, invalid transition or invalid filter.
         '401':
@@ -4331,6 +4522,8 @@ paths:
               schema:
                 $ref: '#/components/schemas/PaginatedSlotList'
           description: ''
+        '503':
+          description: Database temporarily unavailable.
         '400':
           description: Invalid input, invalid transition or invalid filter.
         '401':
@@ -4359,6 +4552,8 @@ paths:
               schema:
                 $ref: '#/components/schemas/Slot'
           description: ''
+        '503':
+          description: Database temporarily unavailable.
         '400':
           description: Invalid input, invalid transition or invalid filter.
         '401':
@@ -4396,6 +4591,10 @@ paths:
         description: A search term.
         schema:
           type: string
+      - name: public
+        in: query
+        schema:
+          type: string
       tags:
       - specialties
       security:
@@ -4407,6 +4606,8 @@ paths:
               schema:
                 $ref: '#/components/schemas/PaginatedSpecialtyList'
           description: ''
+        '503':
+          description: Database temporarily unavailable.
         '400':
           description: Invalid input, invalid transition or invalid filter.
         '401':
@@ -4439,6 +4640,8 @@ paths:
               schema:
                 $ref: '#/components/schemas/Specialty'
           description: ''
+        '503':
+          description: Database temporarily unavailable.
         '400':
           description: Invalid input, invalid transition or invalid filter.
         '401':
@@ -4468,6 +4671,8 @@ paths:
               schema:
                 $ref: '#/components/schemas/Specialty'
           description: ''
+        '503':
+          description: Database temporarily unavailable.
         '400':
           description: Invalid input, invalid transition or invalid filter.
         '401':
@@ -4509,6 +4714,8 @@ paths:
               schema:
                 $ref: '#/components/schemas/Specialty'
           description: ''
+        '503':
+          description: Database temporarily unavailable.
         '400':
           description: Invalid input, invalid transition or invalid filter.
         '401':
@@ -4550,6 +4757,8 @@ paths:
               schema:
                 $ref: '#/components/schemas/Specialty'
           description: ''
+        '503':
+          description: Database temporarily unavailable.
         '400':
           description: Invalid input, invalid transition or invalid filter.
         '401':
@@ -4576,6 +4785,8 @@ paths:
       responses:
         '204':
           description: No response body
+        '503':
+          description: Database temporarily unavailable.
         '400':
           description: Invalid input, invalid transition or invalid filter.
         '401':
@@ -4614,6 +4825,10 @@ paths:
         description: A search term.
         schema:
           type: string
+      - name: status
+        in: query
+        schema:
+          type: string
       tags:
       - support
       security:
@@ -4623,7 +4838,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/PaginatedSupportTicketList'
+                $ref: '#/components/schemas/PaginatedTicketList'
           description: ''
         '400':
           description: Invalid input, invalid transition or invalid filter.
@@ -4693,7 +4908,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/SupportTicket'
+                $ref: '#/components/schemas/Ticket'
           description: ''
         '400':
           description: Invalid input, invalid transition or invalid filter.
@@ -4807,6 +5022,8 @@ paths:
               schema:
                 $ref: '#/components/schemas/PaginatedWaitingList'
           description: ''
+        '503':
+          description: Database temporarily unavailable.
         '400':
           description: Invalid input, invalid transition or invalid filter.
         '401':
@@ -4846,6 +5063,8 @@ paths:
               schema:
                 $ref: '#/components/schemas/Waiting'
           description: ''
+        '503':
+          description: Database temporarily unavailable.
         '400':
           description: Invalid input, invalid transition or invalid filter.
         '401':
@@ -4875,6 +5094,8 @@ paths:
               schema:
                 $ref: '#/components/schemas/Waiting'
           description: ''
+        '503':
+          description: Database temporarily unavailable.
         '400':
           description: Invalid input, invalid transition or invalid filter.
         '401':
@@ -4914,6 +5135,8 @@ paths:
                     created_at:
                       type: string
           description: ''
+        '503':
+          description: Database temporarily unavailable.
         '400':
           description: Invalid input, invalid transition or invalid filter.
         '401':
@@ -4957,6 +5180,8 @@ paths:
                     next_slot:
                       type: string
           description: ''
+        '503':
+          description: Database temporarily unavailable.
         '400':
           description: Invalid input, invalid transition or invalid filter.
         '401':
@@ -5007,6 +5232,8 @@ paths:
               schema:
                 $ref: '#/components/schemas/Waiting'
           description: ''
+        '503':
+          description: Database temporarily unavailable.
         '400':
           description: Invalid input, invalid transition or invalid filter.
         '401':
@@ -5324,8 +5551,13 @@ components:
           readOnly: true
         available:
           type: boolean
+        profession:
+          allOf:
+          - $ref: '#/components/schemas/ProfessionEnum'
+          readOnly: true
       required:
       - id
+      - profession
       - specialty
       - specialty_name
       - user
@@ -5886,7 +6118,7 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/Specialty'
-    PaginatedSupportTicketList:
+    PaginatedTicketList:
       type: object
       required:
       - count
@@ -5908,7 +6140,7 @@ components:
         results:
           type: array
           items:
-            $ref: '#/components/schemas/SupportTicket'
+            $ref: '#/components/schemas/Ticket'
     PaginatedWaitingList:
       type: object
       required:
@@ -5987,6 +6219,10 @@ components:
           readOnly: true
         available:
           type: boolean
+        profession:
+          allOf:
+          - $ref: '#/components/schemas/ProfessionEnum'
+          readOnly: true
     PatchedEquipment:
       type: object
       properties:
@@ -6212,6 +6448,14 @@ components:
       - name
       - specialty
       - specialty_name
+    ProfessionEnum:
+      enum:
+      - doctor
+      - surgeon
+      type: string
+      description: |-
+        * `doctor` - Doctor
+        * `surgeon` - Surgeon
     ProvinceEnum:
       enum:
       - Kigali
@@ -6512,7 +6756,19 @@ components:
         * `completed` - Completed
         * `cancelled` - Cancelled
         * `referred` - Referred
-    SupportTicket:
+    SystemHealth:
+      type: object
+      properties:
+        checked_at:
+          type: string
+          format: date-time
+        indicators:
+          type: object
+          additionalProperties: {}
+      required:
+      - checked_at
+      - indicators
+    Ticket:
       type: object
       properties:
         id:
@@ -6541,25 +6797,17 @@ components:
           type: string
           format: date-time
           readOnly: true
+        can_resolve:
+          type: boolean
+          readOnly: true
       required:
+      - can_resolve
       - created_at
       - id
       - message
       - reference
       - status
       - topic
-    SystemHealth:
-      type: object
-      properties:
-        checked_at:
-          type: string
-          format: date-time
-        indicators:
-          type: object
-          additionalProperties: {}
-      required:
-      - checked_at
-      - indicators
     TopicEnum:
       enum:
       - access

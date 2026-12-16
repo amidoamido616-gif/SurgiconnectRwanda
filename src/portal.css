@@ -4,3 +4,8 @@
 .crud-actions { display:flex; flex-wrap:wrap; gap:.45rem; }
 .crud-actions button[data-method="DELETE"] { color:#b42318; border-color:#f6b9b4; background:white; }
 .crud-actions button[data-method="DELETE"]:hover { background:#fff1f1; }
+
+.crud-actions { align-items:center; min-width:min(16rem,54vw); }
+.crud-actions .btn,.record-form .actions .btn {border-radius:6px;gap:5px;white-space:nowrap;}
+.record-form .btn[data-method="DELETE"] {background:#b42318;color:white;border-color:#b42318;}
+@media(max-width:640px){.crud-actions {min-width:0;justify-content:flex-end;} .crud-actions .btn {min-height:40px;}}

@@ -123,6 +123,7 @@ erDiagram
         BigAutoField id PK
         DateTimeField created_at
         DateTimeField updated_at
+        CharField profession
         OneToOneField user_id UK, FK
         ForeignKey specialty_id FK
         BooleanField available

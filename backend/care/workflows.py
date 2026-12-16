@@ -58,7 +58,7 @@ def match(wait):
     hospitals = m.Hospital.objects.filter(active=True, specialties=procedure.specialty).order_by("name")
     results = []
     for hospital in hospitals:
-        surgeons = m.Doctor.objects.filter(user__hospital=hospital, user__is_active=True, specialty=procedure.specialty, available=True)
+        surgeons = m.Doctor.objects.filter(profession="surgeon", user__hospital=hospital, user__is_active=True, specialty=procedure.specialty, available=True)
         rooms = m.Room.objects.filter(hospital=hospital, available=True)
         from .security import surgical_provider
         valid = [d.pk for d in surgeons.select_related("user__hospital") if surgical_provider(d.user)]
@@ -88,7 +88,7 @@ def place(wait, room, surgeon, start, end, actor, *, existing=None, campaign=Non
     require(wait.hospital.active and wait.ready, "The hospital and patient must be available.")
     require(room.available and room.hospital_id == wait.hospital_id, "Choose an available room at this hospital.")
     from .security import surgical_provider
-    require(surgeon.available and surgical_provider(surgeon.user) and surgeon.user.hospital_id == wait.hospital_id
+    require(surgeon.profession == "surgeon" and surgeon.available and surgical_provider(surgeon.user) and surgeon.user.hospital_id == wait.hospital_id
             and surgeon.specialty_id == wait.procedure.specialty_id, "Choose an available surgeon with the required specialty.")
     require(resources_fit(wait.hospital, wait.procedure), "Required surgical resources are unavailable.")
     active = m.Appointment.objects.filter(status__in=m.ACTIVE).exclude(pk=existing.pk if existing else None)

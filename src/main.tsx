@@ -199,6 +199,11 @@ function Landing() {
   const sign = t("Sign In|Injira|Connexion|Ingia");
   const logins = (
     <div className="pop">
+      <a href="/#login">
+        {t(
+          "Sign in to existing account|Injira muri konti|Connexion au compte existant|Ingia kwenye akaunti",
+        )}
+      </a>
       <a href="/#register/patient">
         {t(
           "Create patient account|Kwiyandikisha|Créer un compte patient|Fungua akaunti",

@@ -38,7 +38,10 @@ def eligible(user):
 
 def surgical_provider(user):
     from .enrollment import profile
-    return eligible(user) and user.role == Role.DOCTOR and profile(user).get("profession") != "doctor"
+    if not eligible(user) or user.role != Role.DOCTOR:
+        return False
+    profession = profile(user).get("profession")
+    return profession == "surgeon" or (settings.DEMO and not profession and user.state == "legacy")
 
 
 def check_session(user, token):

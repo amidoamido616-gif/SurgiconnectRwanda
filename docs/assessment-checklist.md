@@ -43,6 +43,17 @@ Django connects through DATABASES in [settings](../backend/config/settings.py). 
 
 The React client consumes Python and Django REST Framework endpoints. [Routes](../backend/config/urls.py) dispatch to [viewsets](../backend/care/api.py) and domain modules. [Workflows](../backend/care/workflows.py) coordinate clinical changes. The equipment catalogue demonstrates all CRUD operations without deleting a clinical record.
 
+### Demonstrate CRUD in the browser
+
+On the local training portal choose [Ministry administrator](http://127.0.0.1:5173/#login/ministry) and open Equipment, or choose [Hospital administrator](http://127.0.0.1:5188/#login/hospital) and open Departments. Use fictional test names.
+
+1. Select **Add New Record**, enter a unique name, then **Save Changes**. POST returns 201.
+2. Choose **View Details** to retrieve that record by ID. GET returns 200.
+3. Choose **Edit Record**, change the name and select **Save Changes**. PATCH returns 200. Swagger also supports full replacement with PUT.
+4. Choose **Delete Record** for the test record only. Review its ID and select **Confirm Delete**. DELETE returns 204 and a subsequent GET by ID returns 404.
+
+Ministry catalogue operations cover equipment, specialties and procedures. Hospital administrators manage departments, operating rooms and resources in their hospital. The server rejects removal of equipment required by a procedure and specialties listed by a hospital. These controls do not offer deletion of patients or clinical history.
+
 ## Task 4 — Security (7 marks)
 
 [Authentication](../backend/care/auth_api.py) · [Session checks](../backend/care/security.py) · [Environment template](../backend/.env.example)
@@ -68,6 +79,8 @@ Django hashes passwords. Protected calls use bearer tokens. Server checks includ
 | DELETE | equipment/42/ | — | 204 empty body |
 | GET | equipment/42/ | — | 404 missing item |
 | POST | auth/logout/ | `{"refresh":"<refresh token>"}` | 204 empty body |
+
+[Dashboard and API walkthrough](crud-management.md) · [Postman collection](SurgiConnect.postman_collection.json)
 
 ## Testing evidence
 

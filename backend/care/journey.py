@@ -48,6 +48,15 @@ def case(actor, data):
     return item
 
 
+def assigned_team(wait):
+    ids = set(wait.referral_set.filter(status="approved").values_list("clinician_id", flat=True))
+    if wait.patient.assigned_doctor_id:
+        ids.add(wait.patient.assigned_doctor.user_id)
+    ids.update(wait.appointment_set.filter(status__in=m.ACTIVE).values_list("surgeon__user_id", flat=True))
+    team = m.User.objects.filter(pk__in=ids, hospital=wait.hospital, is_active=True, role=R.DOCTOR)
+    return [member for member in team.select_related("hospital") if eligible(member)]
+
+
 def evidence(wait):
     events = []
     def add(stage, when, state="completed", hospital=None):
@@ -76,7 +85,7 @@ def evidence(wait):
     return events
 
 
-def timeline(wait, proxy=False):
+def timeline(wait, proxy=False, actor=None):
     events = evidence(wait)
     entries = wait.careevent_set.exclude(kind__in=["complaint","response","survey"]).order_by("-pk")
     if proxy:
@@ -89,13 +98,29 @@ def timeline(wait, proxy=False):
             continue
         activity.append(dict(id=entry.pk, kind=entry.kind, at=entry.created_at, text=unseal(entry.content),
                              due=entry.due, document=entry.kind=='document', status=entry.status,
-                             sender=entry.actor_id == wait.patient.user_id and "Patient" or "Care team"))
+                             own=bool(actor and entry.actor_id == actor.pk), sender=entry.actor_id == wait.patient.user_id and "Patient" or "Care team"))
     latest = {e["stage"]:e for e in sorted(events,key=lambda e:e["at"])}
     stages = [latest.get(name, {"stage":name, "status":"upcoming"}) for name in STAGES]
     current = max(events,key=lambda event:event["at"])
     return dict(id=wait.pk, name=wait.procedure.name, hospital=wait.hospital.name, status=wait.status,
                 priority=wait.get_priority_display(), stages=stages, latest=current, activity=activity,
                 appointments=list(wait.appointment_set.filter(status__in=m.ACTIVE).order_by("start").values("start","status")))
+
+
+def patient_agenda(patient):
+    """Only patient-owned cases. Never send clinical text to external notifications."""
+    if not patient:
+        return {"referrals": [], "follow_ups": [], "documents": 0}
+    referrals = m.Referral.objects.filter(waiting__patient=patient, status="pending").order_by("-created_at")
+    events = m.CareEvent.objects.filter(patient=patient, waiting__patient=patient)
+    reminders = events.filter(kind="follow_up", status="sent", due__gte=timezone.now()).order_by("due")
+    return {
+        "referrals": list(referrals.values("id", "waiting_id", "destination__name",
+                                          "waiting__procedure__name", "created_at")),
+        "follow_ups": list(reminders.values("id", "waiting_id", "hospital__name",
+                                           "waiting__procedure__name", "due")[:5]),
+        "documents": events.filter(kind="document").count(),
+    }
 
 
 def latest_capacity(hospital):
@@ -190,10 +215,11 @@ def care(request):
                 return Response(matches(wait))
             if params.get("open")=="1":
                 flow.audit(actor,"timeline_view",wait)
-            return Response(timeline(wait))
+            return Response(timeline(wait, actor=actor))
         info = profile(actor)
         keys = ["gender","identification","birth","phone","village","insurance","emergency_name"]
         return Response(dict(cases=list(accessible(actor).order_by("-id").values("id","patient__full_name","procedure__name","status")),
+            agenda=patient_agenda(patient) if actor.role==R.PATIENT else None,
             linked=bool(patient), alerts=actor.alerts, verified=actor.contact_verified, profession=info.get("profession"),
             completed=sum(bool(info.get(k)) for k in keys)+bool(actor.avatar)+bool(actor.get_full_name()),
             fields=len(keys)+2, registered=actor.date_joined, grants=grant_list(actor) if actor.role!=R.DOCTOR else [],
@@ -239,6 +265,25 @@ def care(request):
         item.save()
         flow.notify(item.caregiver,"care_access")
         flow.notify(item.patient.user,"care_access")
+    elif op in ("withdraw_booking", "cancel_follow_up"):
+        wait = case(actor, data)
+        booking = op == "withdraw_booking"
+        require_role(actor, [R.PATIENT if booking else R.DOCTOR])
+        item = m.CareEvent.objects.select_for_update().filter(
+            pk=pk(data,"id"), waiting=wait, actor=actor, patient=wait.patient,
+            kind="booking_request" if booking else "follow_up").first()
+        if not item:
+            raise PermissionDenied()
+        flow.require(item.status == "sent", "This request has already been closed.")
+        if booking:
+            flow.require(not wait.appointment_set.filter(status__in=m.ACTIVE).exists(),
+                         "A booking exists. Use the appointment cancellation request.")
+        else:
+            flow.require(item.due and item.due > timezone.now() and not item.reminded,
+                         "This reminder can no longer be cancelled.")
+            flow.notify(wait.patient.user, "follow_up_cancelled")
+        item.status = "cancelled"
+        item.save(update_fields=["status","updated_at"])
     elif op=="response":
         require_role(actor,[R.ADMIN])
         parent=m.CareEvent.objects.select_for_update().filter(pk=pk(data,"id"),hospital=actor.hospital,
@@ -265,6 +310,9 @@ def care(request):
         allowed=["message","document"]+(["progress","instruction","follow_up"] if clinician else ["booking_request"])
         if op not in allowed:
             raise PermissionDenied()
+        if op=="booking_request":
+            flow.require(not wait.appointment_set.filter(status__in=m.ACTIVE).exists(),
+                         "An appointment already exists for this case.")
         stage,status,due="","sent",None
         if op=="progress":
             stage=s.ChoiceField(choices=["assessment","preoperative","recovery","follow_up"]).run_validation(data.get("stage"))
@@ -280,14 +328,13 @@ def care(request):
         if clinician:
             flow.notify(wait.patient.user,op)
         else:
-            ids=set(wait.referral_set.filter(status="approved").values_list("clinician_id",flat=True))
-            if wait.patient.assigned_doctor_id:
-                ids.add(wait.patient.assigned_doctor.user_id)
-            ids.update(wait.appointment_set.filter(status__in=m.ACTIVE).values_list("surgeon__user_id",flat=True))
-            team=m.User.objects.filter(pk__in=ids,hospital=wait.hospital,is_active=True,role=R.DOCTOR)
-            flow.require(any(eligible(member) for member in team),"No assigned care team. Contact the hospital.")
+            team = assigned_team(wait)
+            flow.require(bool(team),"No assigned care team. Contact the hospital.")
             for member in team:
                 flow.notify(member,op)
+    if op == "withdraw_booking":
+        for member in assigned_team(wait):
+            flow.notify(member, op)
     flow.audit(actor,"care_"+op,item)
     return Response({"detail":"Saved successfully."})
 
