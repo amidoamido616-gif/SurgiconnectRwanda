@@ -4,7 +4,7 @@ import { request, type Session } from "./api";
 
 const names: Record<string, string> = {
   patient: "Patient",
-  doctor: "Doctor",
+  doctor: "Doctor",surgeon:"Surgeon",
   hospital_admin: "Hospital administrator",
   center: "Health center",
   referral_officer: "Referral officer",
@@ -97,7 +97,7 @@ export function Registration({
         "POST",
         {
           ...Object.fromEntries(new FormData(e.currentTarget)),
-          role,
+          role:role==="surgeon"?"doctor":role, profession:role,intake:"full",
           challenge: key,
           resend,
         },
@@ -190,12 +190,12 @@ export function Registration({
                   "district",
                   "sector",
                   "cell",
-                  "source",
+                  "source","facility_id","contact_email","phone","specialties","theatres","equipment","beds","authorized_staff",
                 ].map((k) => (
                   <label key={k}>
                     {k === "source"
                       ? "Official facility URL"
-                      : k[0].toUpperCase() + k.slice(1)}
+                      : k[0].toUpperCase() + k.slice(1).replaceAll("_"," ")}
                     {k === "province" ? (
                       <select name={k}>
                         {[
@@ -210,7 +210,7 @@ export function Registration({
                       </select>
                     ) : (
                       <input
-                        type={k === "source" ? "url" : "text"}
+                        type={k==="contact_email"?"email":["theatres","beds"].includes(k)?"number":k === "source" ? "url" : "text"}
                         name={k}
                         required
                       />
@@ -222,14 +222,14 @@ export function Registration({
               <>
                 <Details />
                 <Hospital />
-                {role === "doctor" && (
+                {["doctor","surgeon"].includes(role) && <><label>Phone<input type="tel" name="phone" required/></label><label>Specialization<input name="specialization" required/></label><label>Credential reference<input name="credentials" required/></label></>} {["doctor","surgeon"].includes(role) && (
                   <label>
                     Professional licence number
                     <input name="license_number" required />
                   </label>
                 )}
                 <p>
-                  {role === "doctor"
+                  {["doctor","surgeon"].includes(role)
                     ? "Your licence and affiliation must be approved before activation."
                     : "Email verification creates a personal account. Hospital staff must verify identity separately before linking clinical records."}
                 </p>
@@ -275,7 +275,7 @@ type Row = {
   state: string;
   is_active: boolean;
   hospital__name: string;
-  license_number: string;
+  credentials?:Record<string,string>;license_number: string;
   license_reference: string;
   affiliation_reference: string;
   license_until: string;
@@ -681,7 +681,7 @@ export function Management({ session }: { session: Session }) {
                             <td>
                               {names[r.role]}
                               <small>{r.hospital__name}</small>
-                              {r.license_number && (
+                              {r.credentials&&Object.keys(r.credentials).length>0&&<small>{Object.values(r.credentials).join(" · ")}</small>}{r.license_number && (
                                 <small>
                                   Licence {r.license_number} {r.license_until}
                                 </small>

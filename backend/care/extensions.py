@@ -13,6 +13,14 @@ from .api import serializer, triage_doctor
 
 
 class Registry(viewsets.ReadOnlyModelViewSet):
+    @action(detail=True,methods=["get"])
+    def application(self, request, pk=None):
+        from .security import unseal
+        import json
+        item=self.get_object()
+        flow.audit(request.user,"facility_application_read",item)
+        return Response(json.loads(unseal(item.application)) if item.application else {"source":item.source})
+
     filter_backends = [filters.SearchFilter, filters.OrderingFilter]
     ordering_fields = ["id"]
     search_fields = ["name","district","sector","code"]

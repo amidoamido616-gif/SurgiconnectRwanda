@@ -33,6 +33,7 @@ export type Session = {
   refresh: string;
   user: {
     id: number;
+    profession?:string; patient_code?:string;
     full_name?: string;
     avatar?: string;
     verification?: string;
@@ -57,6 +58,7 @@ export async function request<T>(
   const response = await fetch("/api/v1/" + path, {
     method,
     headers: {
+      ...(path==="auth/resume/"?{"X-SurgiConnect":"resume"}:{}),
       ...(body === undefined ? {} : { "Content-Type": "application/json" }),
       ...(token ? { Authorization: "Bearer " + token } : {}),
     },

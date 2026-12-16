@@ -21,6 +21,7 @@ from rest_framework.exceptions import PermissionDenied, ValidationError, APIExce
 from rest_framework.permissions import AllowAny
 from rest_framework.response import Response
 
+from . import enrollment
 from . import models as m, workflows as flow
 from .auth_api import AuthThrottle, send_account_link, user_info
 from .pagination import Page
@@ -44,9 +45,9 @@ def facility(data):
 
 
 def new_user(data, role, hospital, state):
-    email = serializers.EmailField(max_length=254).run_validation(data.get("email")).lower()
+    email = serializers.EmailField(max_length=254, allow_blank=role == R.PATIENT and data.get("channel") == "sms").run_validation(data.get("email","")).lower()
     username = serializers.RegexField(r"^[\w.@+-]+$", max_length=150).run_validation(data.get("username"))
-    flow.require(not m.User.objects.filter(Q(username__iexact=username) | Q(email__iexact=email)).exists(),
+    flow.require(not m.User.objects.filter(Q(username__iexact=username) | (Q(email__iexact=email) if email else Q())).exists(),
                  "Unable to register these details. Try account recovery or contact support.")
     user = m.User(username=username, email=email, first_name=text(data, "first_name", 75),
                   last_name=text(data, "last_name", 74), role=role, hospital=hospital,
@@ -69,6 +70,10 @@ def challenge(user):
     user.otp_until = timezone.now() + timedelta(minutes=10)
     user.otp_attempts = 0
     user.save()
+    info = enrollment.profile(user)
+    if info.get("channel") == "sms":
+        deliver(lambda: enrollment.sms(info["phone"], f"SurgiConnect code {code}. Expires in 10 minutes. Do not share."))
+        return Response({"challenge": user.challenge, "role": user.role, "detail": "Check your phone for the verification code."})
     deliver(lambda: send_mail("SurgiConnect email verification",
             f"Your code is {code}. It expires in ten minutes. Do not share it. "
             f"Continue at {settings.PORTAL_URL}/#verify/{user.challenge}/{user.role}",
@@ -90,11 +95,12 @@ def facilities(request):
 def register(request):
     data = request.data
     role = serializers.ChoiceField(choices=[R.PATIENT, R.DOCTOR, "facility"]).run_validation(data.get("role"))
+    detailed = data.get("intake") == "full" or not settings.DEMO
     if role == "facility":
         name = text(data, "name", 140)
         province = serializers.ChoiceField(choices=m.PROVINCES).run_validation(data.get("province"))
         try:
-            row = m.RegistryEntry.objects.create(name=name, normalized_name=" ".join(name.lower().split()),
+            row = m.RegistryEntry.objects.create(application=enrollment.intake(data, role) if detailed else "", name=name, normalized_name=" ".join(name.lower().split()),
                 province=province, district=text(data, "district", 70), category=text(data, "category"),
                 sector=text(data, "sector"), cell=text(data, "cell", 80),
                 source=serializers.URLField(max_length=200).run_validation(data.get("source")))
@@ -108,6 +114,10 @@ def register(request):
         flow.require(role == R.PATIENT and actor.hospital_id, "Only assisted patient registration is available.")
     hospital = actor.hospital if actor else facility(data)
     user = new_user(data, role, hospital, "verification")
+    if detailed and not (actor and not data.get("intake") and user.email):
+        user.enrollment = enrollment.intake(data, role)
+    if not user.email and enrollment.profile(user).get("channel") != "sms":
+        raise ValidationError("Provide an email address or select phone verification.")
     if role == R.DOCTOR:
         user.license_number = text(data, "license_number", 80)
     try:
@@ -141,14 +151,16 @@ def verify(request):
         except PasswordError as exc:
             raise ValidationError({"password": exc.messages}) from exc
         user.set_password(password)
+        user.patient_code = uuid.uuid4()
         user.state, user.is_active = "active", True
     else:
         user.state = "pending"
+    user.contact_verified = enrollment.profile(user).get("channel","email")
     user.challenge, user.otp_digest, user.otp_until = None, "", None
     user.save()
     flow.audit(user, "email_verified", user)
     flow.notify(user, "account_verified")
-    return Response({"state": user.state, "detail": "Email verified."})
+    return Response({"state": user.state, "detail": "Contact verified.", "patient_code":user.patient_code})
 
 
 def scope(actor):
@@ -213,8 +225,13 @@ def manage(request):
             users = users.filter(role=params["role"])
         if params.get("state"):
             users = users.filter(is_active=True) if params["state"] == "active" else users.filter(state=params["state"])
-        return paginate(request, users.order_by("-id").values("id", "username", "first_name", "last_name", "role",
+        result = paginate(request, users.order_by("-id").values("id", "username", "first_name", "last_name", "role",
             "hospital__name", "state", "is_active", "license_number", "license_until", "license_reference", "affiliation_reference"), counts)
+        ids = [row["id"] for row in result.data["results"] if row["role"] == R.DOCTOR]
+        profiles = {u.pk:enrollment.profile(u) for u in users.filter(pk__in=ids)}
+        for row in result.data["results"]:
+            row["credentials"] = profiles.get(row["id"],{})
+        return result
     data = request.data
     op = text(data, "operation", 30)
     if op in ("assessment", "referral", "patient", "link"):
@@ -242,6 +259,8 @@ def manage(request):
         record.save()
         flow.audit(actor, "assigned_" + op, record)
         flow.notify(account, "assignment")
+        if op=="patient":
+            flow.notify(record.user,"assignment")
         return Response({"detail": "Assignment saved."})
     if op == "invite":
         require_role(actor, [R.ADMIN, R.SUPER])

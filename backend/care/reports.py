@@ -133,7 +133,16 @@ def report(request):
     for specialty, created in waiting.values_list("procedure__specialty__name", "created_at"):
         by_specialty.setdefault(specialty, []).append((today-timezone.localdate(created)).days)
     active_holds = m.Replacement.objects.filter(status="offered", expires_at__gt=timezone.now()).values("slot_id")
+    complaints=m.CareEvent.objects.filter(hospital__in=hospitals,kind="complaint")
+    surveys=m.CareEvent.objects.filter(hospital__in=hospitals,kind="survey")
     metrics = {
+        "Open complaints":complaints.filter(status="open").count(),
+        "Closed complaints":complaints.filter(status="closed").count(),
+        "Patient satisfaction (out of 5)":surveys.aggregate(n=m.models.Avg("rating"))["n"] if surveys.count()>=5 else None,
+        "Verified doctors":m.User.objects.filter(role=m.Role.DOCTOR,is_active=True,hospital__in=hospitals,license_until__gte=today).exclude(affiliation_reference="").exclude(license_reference="").count(),
+        "Available theatres":m.Room.objects.filter(available=True,hospital__in=hospitals).count(),
+        "Resources under maintenance":m.Resource.objects.filter(maintenance=True,hospital__in=hospitals).count(),
+        "Beds recorded":m.Resource.objects.filter(kind="beds",maintenance=False,hospital__in=hospitals).aggregate(n=m.models.Sum("quantity"))["n"],
         "Median waiting (days)": median(durations) if durations else None,
         "Districts represented": hospitals.values("district").distinct().count(),
         "Scheduled today": scheduled.filter(start__date=today).count(),

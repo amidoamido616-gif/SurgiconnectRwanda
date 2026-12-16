@@ -80,3 +80,7 @@ OFFER_MINUTES = max(1, int(os.getenv("OFFER_MINUTES", "60")))
 ACCOUNT_KEY = os.environ.get("ACCOUNT_ENCRYPTION_KEY")
 if not ACCOUNT_KEY and not DEMO:
     raise RuntimeError("Provide a dedicated Fernet ACCOUNT_ENCRYPTION_KEY.")
+
+SMS_URL = os.getenv("SMS_GATEWAY_URL", "")
+SMS_TOKEN = os.getenv("SMS_GATEWAY_TOKEN", "")
+EMAIL_TIMEOUT = 10

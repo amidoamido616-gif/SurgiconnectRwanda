@@ -46,6 +46,10 @@ class User(AbstractUser):
     totp_secret = models.TextField(blank=True)
     state = models.CharField(max_length=20, default="legacy", db_index=True)
     session_version = models.PositiveIntegerField(default=0)
+    enrollment = models.TextField(blank=True)
+    patient_code = models.UUIDField(null=True, unique=True)
+    contact_verified = models.CharField(max_length=8, blank=True)
+    alerts = models.JSONField(default=dict)
     avatar = models.TextField(blank=True)
     license_number = models.CharField(max_length=80, blank=True)
     license_until = models.DateField(null=True)
@@ -345,6 +349,7 @@ class Audit(Record):
 class RegistryEntry(Record):
     source = models.URLField()
     name = models.CharField(max_length=180)
+    application = models.TextField(blank=True)
     normalized_name = models.CharField(max_length=180, unique=True)
     category = models.CharField(max_length=140)
     province = models.CharField(max_length=20, choices=PROVINCES)
@@ -405,3 +410,46 @@ def revoke_changed_catalog(sender, instance, action, reverse, pk_set, **kwargs):
         FacilityRelease.objects.filter(hospital__in=qs).update(published_at=None)
     else:
         FacilityRelease.objects.filter(hospital=instance).update(published_at=None)
+
+
+class CareEvent(Record):
+    patient = models.ForeignKey(Patient, on_delete=models.PROTECT)
+    waiting = models.ForeignKey(Waiting, null=True, on_delete=models.PROTECT)
+    hospital = models.ForeignKey(Hospital, on_delete=models.PROTECT)
+    actor = models.ForeignKey(User, on_delete=models.PROTECT)
+    kind = models.CharField(max_length=24)
+    stage = models.CharField(max_length=30, blank=True)
+    status = models.CharField(max_length=24)
+    content = models.TextField(blank=True)
+    attachment = models.TextField(blank=True)
+    due = models.DateTimeField(null=True)
+    reminded = models.BooleanField(default=False)
+    parent = models.ForeignKey("self", null=True, on_delete=models.PROTECT)
+    rating = models.PositiveSmallIntegerField(null=True)
+
+    class Meta:
+        indexes = [models.Index(fields=["patient","-created_at"], name="care_timeline")]
+
+
+class ProxyGrant(Record):
+    patient = models.ForeignKey(Patient, on_delete=models.PROTECT)
+    caregiver = models.ForeignKey(User, on_delete=models.PROTECT, related_name="delegations")
+    reviewer = models.ForeignKey(User, null=True, on_delete=models.PROTECT, related_name="reviewed_delegations")
+    expires = models.DateField()
+    evidence = models.TextField(blank=True)
+    revoked = models.BooleanField(default=False)
+
+
+class IdentityPass(Record):
+    user = models.ForeignKey(User, on_delete=models.CASCADE)
+    digest = models.CharField(max_length=64, unique=True)
+    expires = models.DateTimeField()
+
+
+class Delivery(Record):
+    notification = models.ForeignKey(Notification, on_delete=models.CASCADE)
+    channel = models.CharField(max_length=10)
+    sent = models.BooleanField(default=False)
+    attempts = models.PositiveSmallIntegerField(default=0)
+    class Meta:
+        constraints = [models.UniqueConstraint(fields=["notification", "channel"],name="one_alert_per_channel")]

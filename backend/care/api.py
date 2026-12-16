@@ -492,7 +492,13 @@ class Referrals(Scoped):
                 qs = qs.filter(Q(waiting__patient__assigned_doctor__user=user) | Q(clinician=user))
             return qs
         qs = super().get_queryset()
-        return qs.filter(status="approved") if user.is_authenticated and user.role == m.Role.PATIENT else qs
+        return qs
+
+    def perform_create(self, form):
+        with transaction.atomic():
+            super().perform_create(form)
+            flow.notify(form.instance.waiting.patient.user, "referral_submitted")
+            flow.notify(form.instance.clinician, "referral")
 
     def prepare(self, data, instance):
         wait = m.Waiting.objects.select_for_update().get(pk=data["waiting"].pk)
@@ -576,6 +582,13 @@ class Notifications(Scoped):
     def get_queryset(self):
         actor = self.request.user
         return self.queryset.filter(recipient=actor) if actor.is_authenticated else self.queryset.none()
+
+    @action(detail=True, methods=["post"])
+    def mark_unread(self, request, pk=None):
+        item = self.get_object()
+        item.read = False
+        item.save(update_fields=["read", "updated_at"])
+        return Response(self.get_serializer(item).data)
 
     @action(detail=True, methods=["post"])
     def mark_read(self, request, pk=None):

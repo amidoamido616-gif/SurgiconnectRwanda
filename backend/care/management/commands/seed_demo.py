@@ -48,6 +48,8 @@ class Command(BaseCommand):
             users[role] = m.User.objects.create_user(username=f"demo-{role}", email=f"{role}@example.invalid",
                                                    role=role, hospital=None if role in (m.Role.MINISTRY, m.Role.SUPER) else hospitals[0])
         now = timezone.now()
+        import uuid
+        m.User.objects.filter(role=m.Role.PATIENT).update(patient_code=uuid.uuid4())
         for index, hospital in enumerate(hospitals):
             clinician = users[m.Role.DOCTOR] if index == 0 else m.User.objects.create_user(
                 username=f"demo-surgeon-{index}", role=m.Role.DOCTOR, hospital=hospital)

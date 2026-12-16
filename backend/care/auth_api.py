@@ -32,7 +32,9 @@ class AuthThrottle(ScopedRateThrottle):
 
 
 def user_info(user):
-    return {"full_name": user.get_full_name() or user.username, "avatar": user.avatar,
+    from .enrollment import profile as enrollment_info
+    info = enrollment_info(user)
+    return {"patient_code":user.patient_code, "profession":info.get("profession"), "full_name": user.get_full_name() or user.username, "avatar": user.avatar,
             "verification": "Verified" if user.state == "active" else "Existing account",
             "id": user.pk, "username": user.username, "role": user.role, "hospital": user.hospital_id, "language": user.language}
 
@@ -94,7 +96,36 @@ def login(request):
     token = RefreshToken.for_user(user)
     token["version"] = user.session_version
     flow.audit(user, "login", user)
-    return Response({"access": str(token.access_token), "refresh": str(token), "user": user_info(user)})
+    response = Response({"access": str(token.access_token), "refresh": str(token), "user": user_info(user)})
+    if request.data.get("remember") in (True, "on"):
+        remember(response, token)
+    else:
+        response.delete_cookie("sc_session", path="/api/v1/auth/")
+    return response
+
+
+def remember(response, token):
+    response.set_cookie("sc_session", str(token), max_age=28800, path="/api/v1/auth/",
+                        httponly=True, secure=not settings.DEMO, samesite="Strict")
+    response.data["refresh"] = "cookie"
+
+
+@api_view(["POST"])
+@permission_classes([AllowAny])
+@throttle_classes([AuthThrottle])
+def resume(request):
+    from .security import AccountRefresh
+    if request.headers.get("X-SurgiConnect") != "resume" or request.headers.get("Sec-Fetch-Site","same-origin") != "same-origin":
+        raise AuthenticationFailed()
+    try:
+        data = AccountRefresh().validate({"refresh":request.COOKIES.get("sc_session","")})
+        token = RefreshToken(data["refresh"])
+    except TokenError as exc:
+        raise AuthenticationFailed("Session expired.") from exc
+    user = m.User.objects.get(pk=token["user_id"])
+    result = Response({"user": user_info(user), "access": data["access"]})
+    remember(result, token)
+    return result
 
 
 @extend_schema(request=inline_serializer(name="LogoutInput",fields={"refresh":serializers.CharField(required=True)}), responses={204:None})
@@ -110,7 +141,9 @@ def logout(request):
     from django.db.models import F
     m.User.objects.filter(pk=request.user.pk).update(session_version=F("session_version")+1)
     flow.audit(request.user, "logout", request.user)
-    return Response(status=204)
+    result = Response(status=204)
+    result.delete_cookie("sc_session", path="/api/v1/auth/")
+    return result
 
 
 @extend_schema(request=inline_serializer(name="ProfileInput",fields={"language":serializers.CharField(required=True)}), responses=profile_schema)

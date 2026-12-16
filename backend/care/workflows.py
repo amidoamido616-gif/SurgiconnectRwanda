@@ -29,7 +29,9 @@ def scheduler(user, hospital_id):
 
 def notify(user, event):
     if user:
-        m.Notification.objects.create(recipient=user, event=event)
+        note = m.Notification.objects.create(recipient=user, event=event)
+        if user.contact_verified and user.alerts.get(user.contact_verified):
+            m.Delivery.objects.create(notification=note,channel=user.contact_verified)
 
 
 def history(appointment, actor, event=None):
@@ -58,7 +60,10 @@ def match(wait):
     for hospital in hospitals:
         surgeons = m.Doctor.objects.filter(user__hospital=hospital, user__is_active=True, specialty=procedure.specialty, available=True)
         rooms = m.Room.objects.filter(hospital=hospital, available=True)
-        if surgeons.exists() and rooms.exists() and resources_fit(hospital, procedure):
+        from .security import eligible
+        valid = [d.pk for d in surgeons.select_related("user__hospital") if eligible(d.user)]
+        surgeons = surgeons.filter(pk__in=valid)
+        if valid and rooms.exists() and resources_fit(hospital, procedure):
             slots = m.Slot.objects.filter(
                 open=True, cancellation__appointment__hospital=hospital,
                 cancellation__appointment__start__gt=timezone.now(),
@@ -82,7 +87,8 @@ def place(wait, room, surgeon, start, end, actor, *, existing=None, campaign=Non
             "The hospital no longer supports this specialty.")
     require(wait.hospital.active and wait.ready, "The hospital and patient must be available.")
     require(room.available and room.hospital_id == wait.hospital_id, "Choose an available room at this hospital.")
-    require(surgeon.available and surgeon.user.is_active and surgeon.user.hospital_id == wait.hospital_id
+    from .security import eligible
+    require(surgeon.available and eligible(surgeon.user) and surgeon.user.hospital_id == wait.hospital_id
             and surgeon.specialty_id == wait.procedure.specialty_id, "Choose an available surgeon with the required specialty.")
     require(resources_fit(wait.hospital, wait.procedure), "Required surgical resources are unavailable.")
     active = m.Appointment.objects.filter(status__in=m.ACTIVE).exclude(pk=existing.pk if existing else None)
@@ -247,7 +253,9 @@ def referral_review(referral, actor, approve):
     item.clinician = actor
     item.status = "approved" if approve else "rejected"
     item.save()
-    notify(wait.patient.user, "referral_update")
+    notify(wait.patient.user, "referral_" + item.status)
+    if approve:
+        notify(wait.patient.user, "hospital_assignment")
     audit(actor, f"referral_{item.status}", item)
     return item
 

@@ -1,3 +1,5 @@
+import {PatientSignup} from "./PatientSignup";
+const Care=lazy(()=>import("./Care"));
 import { lazy, Suspense } from "react";
 const Management = lazy(() =>
   import("./Identity").then((m) => ({ default: m.Management })),
@@ -73,6 +75,7 @@ const roles: Record<string, string> = {
   patient: "Patient",
 };
 const titles: Record<string, string> = {
+  care:"Care and communication",
   overview: "Dashboard",
   "system-health": "System health",
   registry: "Facility verification",
@@ -122,6 +125,7 @@ const access: Record<string, string[]> = {
   ],
   hospital_admin: [
     "reports",
+    "care",
     "waiting",
     "appointments",
     "patients",
@@ -140,6 +144,7 @@ const access: Record<string, string[]> = {
   ],
   doctor: [
     "overview",
+    "care",
     "assessments",
     "waiting",
     "appointments",
@@ -165,6 +170,7 @@ const access: Record<string, string[]> = {
   ],
   patient: [
     "overview",
+    "care",
     "waiting",
     "appointments",
     "replacements",
@@ -219,7 +225,7 @@ const columns: Record<string, string[]> = {
     "district",
     "hospital",
   ],
-  notifications: ["id", "message", "created_at", "read"],
+  notifications: ["id","event", "message", "created_at", "read"],
 };
 const statuses = [
   "waiting",
@@ -409,6 +415,7 @@ function actions(
   const view = (label: string, route: string) =>
     result.push({ label, path: path + route + "/", inspect: true });
   if (module === "registry" && status === "pending") {
+    view("Registration details","application");
     post("Approve institution", "verify", { decision: "approve" }, [
       field("code"),
     ]);
@@ -484,6 +491,7 @@ function actions(
     post("Approve", "review", { approve: true });
     post("Reject", "review", { approve: false });
   }
+  if(module==="notifications"&&row.read===true)post("Mark unread","mark_unread");
   if (module === "notifications" && row.read === false)
     post("Mark read", "mark_read");
 
@@ -600,6 +608,14 @@ export function Portal({ mode, brand }: { mode: string; brand: ReactNode }) {
   const [strength, score] = useState(0);
   const [reset, setReset] = useState(mode === "#forgot");
   const [enrollment, setEnrollment] = useState("");
+  useEffect(()=>{
+    if(localStorage.getItem("sc-remember")==="1"&&!mode.startsWith("#reset")&&!mode.startsWith("#register")&&!mode.startsWith("#verify")&&mode!=="#forgot"){
+      let live=true
+      setBusy(true)
+      request<Session>("auth/resume/",undefined,"POST",{}).then(v=>{if(live)logged(v)}).catch(()=>localStorage.removeItem("sc-remember")).finally(()=>{if(live)setBusy(false)})
+      return ()=>{live=false}
+    }
+  },[]);
   useEffect(() => {
     request<Directory>("public/")
       .then(setDirectory)
@@ -611,7 +627,7 @@ export function Portal({ mode, brand }: { mode: string; brand: ReactNode }) {
     const timer = setTimeout(
       () => {
         request<{ access: string; refresh: string }>(
-          "auth/refresh/",
+          session.refresh==="cookie"?"auth/resume/":"auth/refresh/",
           undefined,
           "POST",
           { refresh: session.refresh },
@@ -640,7 +656,7 @@ export function Portal({ mode, brand }: { mode: string; brand: ReactNode }) {
       live = false;
       clearTimeout(timer);
     };
-  }, [session?.refresh]);
+  }, [session?.access]);
   async function perform<T>(task: () => Promise<T>, done: (value: T) => void) {
     setBusy(true);
     setError("");
@@ -668,6 +684,7 @@ export function Portal({ mode, brand }: { mode: string; brand: ReactNode }) {
           verification: "registry",
         } as Record<string, string>
       )[selected] || selected;
+    if(value.refresh==="cookie")localStorage.setItem("sc-remember","1");else localStorage.removeItem("sc-remember");
     setSession(value);
     setModule(
       access[value.user.role].includes(wanted)
@@ -684,6 +701,7 @@ export function Portal({ mode, brand }: { mode: string; brand: ReactNode }) {
     const data = Object.fromEntries(new FormData(event.currentTarget));
     if (mode.startsWith("#reset/")) {
       const [, purpose, token] = mode.split("/");
+      if(data.password!==data.confirm){setError("Passwords must match.");return}
       const body = { ...data, purpose, token };
       void perform(
         () =>
@@ -725,7 +743,8 @@ export function Portal({ mode, brand }: { mode: string; brand: ReactNode }) {
         logged,
       );
   }
-  if (mode.startsWith("#register/") || mode.startsWith("#verify/"))
+  if(mode==="#register/patient"&&!session)return <PatientSignup logged={logged} brand={brand}/>;
+  if (!session&&(mode.startsWith("#register/") || mode.startsWith("#verify/")))
     return <Registration key={mode} mode={mode} brand={brand} />;
   if (!session) {
     const accountLink = mode.startsWith("#reset/");
@@ -841,6 +860,8 @@ export function Portal({ mode, brand }: { mode: string; brand: ReactNode }) {
                   />
                 </label>
               )}
+              {!accountLink&&!reset&&<label><input type="checkbox" name="remember"/> Remember me on this private device for up to 8 hours</label>}
+              {accountLink&&<label>Confirm password<input type={visible?"text":"password"} name="confirm" required autoComplete="new-password"/></label>}
               {accountLink && (
                 <label>
                   Password strength estimate
@@ -936,9 +957,9 @@ export function Portal({ mode, brand }: { mode: string; brand: ReactNode }) {
                     Create patient account
                   </a>
                 ) : mode === "#login/doctor" ? (
-                  <a className="btn outline" href="/#register/doctor">
+                  <><a className="btn outline" href="/#register/surgeon">Apply as a surgeon</a><a className="btn outline" href="/#register/doctor">
                     Apply as a doctor
-                  </a>
+                  </a></>
                 ) : mode === "#login/hospital" ? (
                   <a className="btn outline" href="/#register/facility">
                     Register a hospital
@@ -997,7 +1018,7 @@ export function Portal({ mode, brand }: { mode: string; brand: ReactNode }) {
       brand={brand}
       session={session}
       module={module}
-      role={roles[session.user.role]}
+      role={session.user.role==="doctor"&&session.user.profession==="doctor"?"Doctor":roles[session.user.role]}
       updateUser={(user) =>
         setSession((prev) => (prev ? { ...prev, user } : null))
       }
@@ -1024,6 +1045,7 @@ export function Portal({ mode, brand }: { mode: string; brand: ReactNode }) {
       }
       logout={() => {
         if (!leave()) return;
+        localStorage.removeItem("sc-remember");
         void request("auth/logout/", session.access, "POST", {
           refresh: session.refresh,
         }).catch(() =>
@@ -1041,7 +1063,7 @@ export function Portal({ mode, brand }: { mode: string; brand: ReactNode }) {
           {error}
         </p>
       )}
-      {module === "identity" ? (
+      {module==="care"?<Suspense fallback={<p role="status">Loading care records…</p>}><Care session={session}/></Suspense>:module === "identity" ? (
         <Suspense fallback={<p role="status">Loading accounts…</p>}>
           <Management session={session} />
         </Suspense>
@@ -1330,37 +1352,7 @@ function Overview({
               )}
             </p>
           )}
-          {pages.waiting.results.map((r) => (
-            <article className="card journey" key={r.id}>
-              <h3>{strings(r.procedure_name)}</h3>
-              <p>
-                {strings(r.hospital_name)} · {title(strings(r.status))}
-              </p>
-              <small>Reference {strings(r.reference)}</small>
-              <p>Registered {fmtDate(r.created_at)}</p>
-              <ol>
-                {stages.map((s, i) => (
-                  <li
-                    key={s}
-                    aria-current={s === r.status ? "step" : undefined}
-                    className={s === r.status ? "reached" : ""}
-                  >
-                    {s === r.status ? <Check size={16} /> : null}
-                    {s === "pending" ? "Clinical review" : title(s)}
-                  </li>
-                ))}
-              </ol>
-              <p>
-                {r.status === "waiting"
-                  ? strings(r.waiting_days) +
-                    " days since registration. Your hospital will confirm a date."
-                  : r.status === "scheduled"
-                    ? "Review your schedule to confirm your appointment."
-                    : "Contact your care team for guidance."}
-              </p>
-            </article>
-          ))}
-          <button className="btn solid" onClick={() => open("appointments")}>
+<button className="btn outline" onClick={()=>open("care")}>Care team, documents and hospital options</button><Suspense fallback={<div className="skeleton"/>}><Care session={session} compact/></Suspense>          <button className="btn solid" onClick={() => open("appointments")}>
             {t(
               "Review appointments|Reba gahunda|Voir les rendez-vous|Angalia miadi",
             )}
@@ -1773,7 +1765,7 @@ function Records({ module, session }: { module: string; session: Session }) {
     try {
       if (op.inspect) {
         const value = await request<unknown[]>(op.path, session.access);
-        setInspection(value);
+        setInspection(Array.isArray(value)?value:[value]);
       } else {
         await request(
           op.path,

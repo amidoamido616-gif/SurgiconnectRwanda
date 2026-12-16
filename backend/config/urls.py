@@ -4,7 +4,7 @@ from rest_framework.routers import DefaultRouter
 from rest_framework_simplejwt.views import TokenRefreshView
 
 from care.security import AccountRefresh
-from care import identity, extensions, api, auth_api, reports
+from care import journey, enrollment, identity, extensions, api, auth_api, reports
 
 router = DefaultRouter()
 for prefix, view in [
@@ -25,6 +25,10 @@ class Refresh(TokenRefreshView):
 
 
 endpoints = [
+    path("care/", journey.care),
+    path("preferences/", journey.preferences),
+    path("locations/", enrollment.locations),
+    path("auth/resume/", auth_api.resume),
     path("auth/register/", identity.register),
     path("auth/facilities/", identity.facilities),
     path("auth/verify/", identity.verify),
