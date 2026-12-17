@@ -254,6 +254,13 @@ for (const [id, mode, name, pageTitle] of [
   ],
   ["ministry", "#login/ministry", "Ministry administrator", "Apply filters"],
   ["center", "#login/center", "Health Center", "Refer for surgical assessment"],
+  [
+    "referral_officer",
+    "#login/referral_officer",
+    "Referral officer",
+    "Refer for surgical assessment",
+  ],
+  ["super_admin", "#login/super_admin", "Super administrator", "Sort accounts"],
 ])
   it("opens the assigned workspace for " + id, async () => {
     fake.mockImplementation(async (path) =>
@@ -270,11 +277,21 @@ for (const [id, mode, name, pageTitle] of [
                   ],
                 },
               }
-            : page(),
+            : path.startsWith("identity/")
+              ? { ...page(), summary: {} }
+              : page(),
     );
     render(<Portal mode={mode} brand="SurgiConnect" />);
     fireEvent.click(await screen.findByRole("button", { name }));
     expect(await screen.findByText(pageTitle)).toBeTruthy();
+    if (id === "patient") {
+      expect(screen.getByText("Upcoming appointments")).toBeTruthy();
+      expect(screen.getByText("Recent updates")).toBeTruthy();
+      expect(document.querySelectorAll(".patient-week time")).toHaveLength(7);
+      expect(document.querySelectorAll(".patient-counts button")).toHaveLength(
+        4,
+      );
+    }
     if (pageTitle === "Apply filters") {
       fireEvent.click(
         await screen.findByLabelText("Waiting requests by district · Table"),
@@ -314,7 +331,7 @@ it("renders the public entry point with language switching and verified-only res
   document.body.innerHTML = '<div id="root"></div>';
   await import("../src/main");
   const heading = await screen.findByRole("heading", { level: 1 });
-  expect(heading.textContent).toContain("A Healthier Rwanda.");
+  expect(heading.textContent).toMatch(/Surgical.*Care For You/);
   expect(
     await screen.findByText("No verified hospitals have been published yet."),
   ).toBeTruthy();

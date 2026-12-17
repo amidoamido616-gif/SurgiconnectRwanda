@@ -1,0 +1,253 @@
+﻿.studio.patient:has(.welcome) {
+  --violet: #5052db;
+  --wash: color-mix(in srgb, var(--surface) 95%, #797fc5);
+  --line: color-mix(in srgb, var(--surface) 87%, #8186a5);
+  background: var(--wash);
+}
+html:not([data-mode="dark"]) .studio.patient:has(.welcome) {
+  --navy: #20243a;
+  --copy: #636982;
+  --accent: #5052db;
+}
+.studio.patient:has(.welcome) .rail button {
+  border-radius: 24px;
+  padding-block: 12px;
+}
+.studio.patient:has(.welcome) .rail button[aria-current] {
+  background: var(--wash);
+  box-shadow: none;
+}
+.studio.patient:has(.welcome) .rail button[aria-current] svg {
+  background: var(--violet);
+  color: white;
+  padding: 6px;
+  border-radius: 50%;
+  width: 30px;
+  height: 30px;
+}
+.studio.patient:has(.welcome) .rail-foot button:last-child {
+  color: #dc394e;
+}
+.studio.patient:has(.welcome) .command {
+  border-radius: 40px;
+  background: var(--wash);
+  border-color: var(--line);
+}
+.studio.patient .welcome {
+  background: none;
+  padding: 0;
+  margin: 0 0 20px;
+  border: 0;
+  box-shadow: none;
+}
+.studio.patient .welcome:before,
+.studio.patient .welcome:after {
+  display: none;
+}
+.studio.patient .welcome h1 {
+  color: var(--navy);
+  font-size: 1.45rem;
+}
+.studio.patient .welcome p {
+  color: var(--copy);
+  font-size: 0.86rem;
+  margin-top: 4px;
+}
+.studio.patient .welcome .white,
+.patient-row em {
+  background: var(--violet);
+  border-radius: 24px;
+  color: white;
+}
+.patient-board,
+.patient-board > div {
+  display: grid;
+  gap: 18px;
+  align-items: start;
+  min-width: 0;
+}
+.patient-board {
+  grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
+  color: var(--navy);
+  overflow-wrap: anywhere;
+}
+.patient-board > div > section,
+.patient-board > div > details {
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 17px;
+  padding: clamp(15px, 1.5vw, 25px);
+  min-width: 0;
+  box-shadow: 0 5px 22px #31387606;
+}
+.studio .patient-board section > h2,
+.patient-board summary {
+  font-size: 1.04rem;
+  font-weight: 700;
+  margin: 0;
+  color: var(--navy);
+}
+.patient-board summary {
+  cursor: pointer;
+}
+.studio .patient-board section > h2 {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin-bottom: 18px;
+}
+.patient-board h2 button {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 0.78rem;
+  background: var(--wash);
+  padding: 7px 11px;
+  border-radius: 20px;
+  color: var(--accent);
+  font-weight: 600;
+}
+.patient-journey {
+  display: grid;
+  grid-template-columns: 36% 1fr;
+  align-items: center;
+  gap: 14px;
+}
+.patient-journey img {
+  width: 100%;
+  height: clamp(240px, 22vw, 360px);
+  object-fit: contain;
+  border-radius: 12px;
+  background: white;
+}
+.patient-board .patient-row,
+.patient-counts button {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  width: 100%;
+  text-align: left;
+  border: 1px solid var(--line);
+  border-radius: 13px;
+  background: var(--surface);
+  padding: 16px 12px;
+  font-size: 0.86rem;
+  font-weight: 600;
+  color: var(--navy);
+  box-shadow: 0 4px 14px #3a455509;
+}
+.patient-row + .patient-row {
+  margin-top: 12px;
+}
+.patient-row span {
+  flex: 1;
+}
+.patient-row svg:first-child,
+.patient-counts svg {
+  background: color-mix(in srgb, currentColor 10%, var(--surface));
+  color: var(--tone, var(--accent));
+  width: 35px;
+  height: 35px;
+  border-radius: 50%;
+  padding: 8px;
+  flex: none;
+}
+.patient-row em {
+  padding: 5px 9px;
+  font-size: 0.7rem;
+  font-style: normal;
+}
+.patient-row small,
+.patient-board section > p,
+.patient-journey p {
+  display: block;
+  color: var(--copy);
+  margin: 6px 0;
+  font-weight: 400;
+  font-size: 0.84rem;
+  line-height: 1.5;
+}
+.patient-counts,
+.patient-week {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 9px;
+}
+.patient-counts button {
+  --tone: #db496b;
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 10px 6px;
+  background: linear-gradient(
+    140deg,
+    var(--surface) 48%,
+    color-mix(in srgb, var(--tone) 7%, var(--surface))
+  );
+}
+.patient-counts button:nth-child(2) {
+  --tone: #854add;
+}
+.patient-counts button:nth-child(3) {
+  --tone: #3872dc;
+}
+.patient-counts button:nth-child(4) {
+  --tone: #629621;
+}
+.patient-counts strong {
+  font-size: 1.25rem;
+}
+.patient-counts span {
+  grid-column: 1/-1;
+  font-size: 0.78rem;
+}
+.patient-week {
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 5px;
+  margin: 10px 0 20px;
+}
+.patient-week time {
+  padding: 12px 0;
+  text-align: center;
+  font-size: 0.84rem;
+  border-radius: 10px;
+  background: var(--wash);
+  color: var(--copy);
+}
+.patient-week small {
+  display: block;
+  margin-top: 6px;
+}
+.patient-week time[aria-current] {
+  background: var(--violet);
+  color: white;
+}
+.patient-board :is(.patient-row, .patient-counts button, h2 button):hover {
+  border-color: var(--violet);
+  background: var(--wash);
+}
+@media (max-width: 1350px) {
+  .patient-counts {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+@media (max-width: 1110px) {
+  .patient-board {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+@media (max-width: 550px) {
+  .patient-journey {
+    grid-template-columns: 1fr;
+  }
+  .patient-journey img {
+    height: 195px;
+  }
+  .patient-board .patient-row {
+    flex-wrap: wrap;
+  }
+  .patient-week small {
+    font-size: 0.65rem;
+  }
+}

@@ -1,4 +1,4 @@
-import { Shell, translated } from "./Shell";
+﻿import { Shell, translated } from "./Shell";
 import {
   Dialog,
   Language,
@@ -68,6 +68,7 @@ import {
   type Session,
 } from "./api";
 import "./portal.css";
+import "./styles/patient.css";
 
 const PatientSignup = lazy(() =>
   import("./PatientSignup").then((m) => ({ default: m.PatientSignup })),
@@ -929,6 +930,54 @@ export function Portal({ mode, brand }: { mode: string; brand: ReactNode }) {
                     )
                   : "Sign in to your SurgiConnect Rwanda account."}
             </p>
+            {!accountLink &&
+              !reset &&
+              !resuming &&
+              !recovery &&
+              directory?.demo && (
+                <div className="demo-options">
+                  <h2>Open a demo dashboard · fictional data</h2>
+                  {Object.entries(roles)
+                    .filter(([key]) => {
+                      const expected: Record<string, string> = {
+                        super_admin: "super_admin",
+                        hospital: "hospital_admin",
+                        center: "center",
+                        referral_officer: "referral_officer",
+                        doctor: "doctor",
+                        ministry: "ministry",
+                        coordinator: "coordinator",
+                      };
+                      const selected = patient
+                        ? "patient"
+                        : expected[mode.split("/")[1]];
+                      return !selected || selected === key;
+                    })
+                    .map(([key, label]) => (
+                      <button
+                        key={key}
+                        className="btn solid small"
+                        disabled={busy}
+                        onClick={() =>
+                          void perform(
+                            () =>
+                              request<Session>(
+                                "auth/demo/",
+                                undefined,
+                                "POST",
+                                {
+                                  role: key,
+                                },
+                              ),
+                            logged,
+                          )
+                        }
+                      >
+                        {label}
+                      </button>
+                    ))}
+                </div>
+              )}
             {error && (
               <p className="error" role="alert">
                 {error}
@@ -1190,45 +1239,6 @@ export function Portal({ mode, brand }: { mode: string; brand: ReactNode }) {
                 )}
               </div>
             )}
-            {!accountLink && !resuming && !recovery && directory?.demo && (
-              <div className="demo-options">
-                <h2>Explore with fictional data</h2>
-                {Object.entries(roles)
-                  .filter(([key]) => {
-                    const expected: Record<string, string> = {
-                      super_admin: "super_admin",
-                      hospital: "hospital_admin",
-                      center: "center",
-                      referral_officer: "referral_officer",
-                      doctor: "doctor",
-                      ministry: "ministry",
-                      coordinator: "coordinator",
-                    };
-                    const selected = patient
-                      ? "patient"
-                      : expected[mode.split("/")[1]];
-                    return !selected || selected === key;
-                  })
-                  .map(([key, label]) => (
-                    <button
-                      key={key}
-                      className="btn outline small"
-                      disabled={busy}
-                      onClick={() =>
-                        void perform(
-                          () =>
-                            request<Session>("auth/demo/", undefined, "POST", {
-                              role: key,
-                            }),
-                          logged,
-                        )
-                      }
-                    >
-                      {label}
-                    </button>
-                  ))}
-              </div>
-            )}
           </main>
         </div>
       </div>
@@ -1476,6 +1486,190 @@ function Overview({
     );
   if (!Object.keys(pages).length)
     return <div className="skeleton" aria-label="Loading overview" />;
+  if (session.user.role === "patient") {
+    const label = (key: string) => t(translated[key] || titles[key]);
+    const locale = document.documentElement.lang || "en";
+    const datePart = (date: Date, options: Intl.DateTimeFormatOptions) =>
+      date.toLocaleDateString(locale, {
+        ...options,
+        timeZone: "Africa/Kigali",
+      });
+    const today = new Date();
+    const days = Array.from(
+      { length: 7 },
+      (_, i) => new Date(today.getTime() + 86400000 * i),
+    );
+    return (
+      <div className="patient-board">
+        <div>
+          <section>
+            <h2>
+              {t(
+                "Your care journey|Urugendo rwo kuvurwa|Votre parcours|Safari ya matibabu",
+              )}
+              <button onClick={() => open("care")}>
+                {label("care")} <ArrowRight size={15} />
+              </button>
+            </h2>
+            <div className="patient-journey">
+              <img src="/anatomy.png" alt="" />
+              <div>
+                {pages.waiting.results.slice(0, 3).map((r) => (
+                  <button
+                    className="patient-row"
+                    key={r.id}
+                    onClick={() => open("waiting")}
+                  >
+                    <ClipboardList />
+                    <span>
+                      {strings(r.procedure_name)}
+                      <small>
+                        {strings(r.hospital_name)} · {title(String(r.status))}
+                      </small>
+                    </span>
+                    <ArrowRight size={16} />
+                  </button>
+                ))}
+                {!pages.waiting.count && (
+                  <p>
+                    {t(
+                      "No surgery requests linked to this account.|Nta busabe bwo kubagwa.|Aucune demande de chirurgie liée à ce compte.|Hakuna ombi la upasuaji.",
+                    )}
+                  </p>
+                )}
+                <button className="patient-row" onClick={() => open("care")}>
+                  <Network />
+                  <span>
+                    {t(
+                      "Care team and documents|Abavuzi n’inyandiko|Équipe et documents|Timu na nyaraka",
+                    )}
+                  </span>
+                  <ArrowRight size={16} />
+                </button>
+              </div>
+            </div>
+          </section>
+          <section>
+            <h2>{t("At a glance|Incamake|En bref|Muhtasari")}</h2>
+            <div className="patient-counts">
+              {["waiting", "appointments", "referrals", "replacements"].map(
+                (key, i) => {
+                  const Icon = [
+                    ClipboardList,
+                    CalendarDays,
+                    Network,
+                    ArrowRight,
+                  ][i];
+                  return (
+                    <button key={key} onClick={() => open(key)}>
+                      <Icon size={20} />
+                      <strong>{pages[key].count}</strong>
+                      <span>
+                        {key === "referrals"
+                          ? t(
+                              "Pending referrals|Koherezwa gutegerejwe|Transferts en attente|Rufaa zinazosubiri",
+                            )
+                          : label(key)}
+                      </span>
+                    </button>
+                  );
+                },
+              )}
+            </div>
+          </section>
+          <details>
+            <summary>
+              {t(
+                "Your care plan|Gahunda yawe|Votre plan de soins|Mpango wa huduma",
+              )}
+            </summary>
+            <Suspense fallback={<div className="skeleton" />}>
+              <Care session={session} compact />
+            </Suspense>
+          </details>
+        </div>
+        <div>
+          <section>
+            <h2>
+              {t(
+                "Upcoming appointments|Gahunda zitaha|Prochains rendez-vous|Miadi ijayo",
+              )}
+              <button onClick={() => open("appointments")}>
+                {t("Full schedule|Gahunda zose|Calendrier complet|Ratiba yote")}{" "}
+                <ArrowRight size={15} />
+              </button>
+            </h2>
+            <div className="patient-week">
+              {days.map((d, i) => (
+                <time
+                  key={i}
+                  aria-current={i === 0 ? "date" : undefined}
+                  title={datePart(d, { dateStyle: "full" })}
+                >
+                  {datePart(d, { day: "2-digit" })}
+                  <small>{datePart(d, { weekday: "short" })}</small>
+                </time>
+              ))}
+            </div>
+            {next.length === 0 && (
+              <p>
+                {t(
+                  "No upcoming appointments.|Nta gahunda iteganyijwe.|Aucun rendez-vous à venir.|Hakuna miadi ijayo.",
+                )}
+              </p>
+            )}
+            {next.map((r) => (
+              <button
+                className="patient-row"
+                key={r.id}
+                onClick={() => open("appointments")}
+              >
+                <CalendarDays />
+                <span>
+                  {strings(r.procedure_name) || strings(r.hospital_name)}
+                  <small>
+                    {strings(r.hospital_name)} · {fmtDate(r.start)}
+                  </small>
+                </span>
+                <em>{title(String(r.status))}</em>
+              </button>
+            ))}
+          </section>
+          <section>
+            <h2>
+              {t("Recent updates|Amakuru mashya|Actualités|Taarifa mpya")}
+              <button onClick={() => open("notifications")}>
+                {label("notifications")} <ArrowRight size={15} />
+              </button>
+            </h2>
+            {!pages.notifications.count && (
+              <p>
+                {t(
+                  "No updates yet.|Nta makuru mashya.|Aucune nouveauté.|Hakuna taarifa mpya.",
+                )}
+              </p>
+            )}
+            {pages.notifications.results.slice(0, 4).map((n) => (
+              <button
+                key={n.id}
+                className="patient-row"
+                onClick={() => open("notifications")}
+              >
+                <Bell />
+                <span>
+                  {n.read
+                    ? t("Read|Byasomwe|Lu|Imesomwa")
+                    : t("New update|Amakuru mashya|Nouveauté|Taarifa mpya")}
+                  <small>{fmtDate(n.created_at)}</small>
+                </span>
+                <ArrowRight size={16} />
+              </button>
+            ))}
+          </section>
+        </div>
+      </div>
+    );
+  }
   return (
     <>
       <h2 className="summary-heading">
@@ -1585,33 +1779,6 @@ function Overview({
           </section>
         )}
       </div>
-      {session.user.role === "patient" && (
-        <>
-          <h2>
-            {t(
-              "Your care journey|Urugendo rwo kuvurwa|Votre parcours|Safari ya matibabu",
-            )}
-          </h2>
-          {pages.waiting.results.length === 0 && (
-            <p>
-              {t(
-                "No surgery requests linked to this account.|Nta busabe bwo kubagwa.|Aucune demande de chirurgie liée à ce compte.|Hakuna ombi la upasuaji.",
-              )}
-            </p>
-          )}
-          <button className="btn outline" onClick={() => open("care")}>
-            Care team, documents and hospital options
-          </button>
-          <Suspense fallback={<div className="skeleton" />}>
-            <Care session={session} compact />
-          </Suspense>{" "}
-          <button className="btn solid" onClick={() => open("appointments")}>
-            {t(
-              "Review appointments|Reba gahunda|Voir les rendez-vous|Angalia miadi",
-            )}
-          </button>
-        </>
-      )}
       {["center", "referral_officer"].includes(session.user.role) && (
         <article className="card">
           <h3>Refer for surgical assessment</h3>

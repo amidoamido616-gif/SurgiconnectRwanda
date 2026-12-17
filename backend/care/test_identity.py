@@ -186,6 +186,17 @@ class AccountTests(TestCase):
         self.api.force_authenticate(None)
         self.post("auth/demo",dict(role="doctor"),401)
 
+    def test_suspended_demo_dashboard_requires_restore(self):
+        self.api.force_authenticate(self.supervisor)
+        self.post("identity", dict(operation="suspend", id=self.patient.pk))
+        self.api.force_authenticate(None)
+        error = self.post("auth/demo", dict(role="patient"), 401)
+        self.assertIn("suspended", str(error["detail"]))
+        self.api.force_authenticate(self.supervisor)
+        self.post("identity", dict(operation="restore", id=self.patient.pk))
+        self.api.force_authenticate(None)
+        self.post("auth/demo", dict(role="patient"))
+
     def test_invitation_may_not_enable_suspended_account(self):
         self.api.force_authenticate(self.supervisor)
         self.post("identity",dict(operation="suspend",id=self.admin.pk))

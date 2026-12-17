@@ -35,6 +35,7 @@ import "./style.css";
 import "./design.css";
 import "./suite.css";
 import "./styles/navigation.css";
+import "./styles/landing.css";
 import { BrowserRouter } from "react-router-dom";
 import { SiteHeader } from "./components/layout/SiteHeader";
 import {
@@ -290,8 +291,48 @@ function Landing() {
     location.hash = "hospitals";
     document.getElementById("hospitals")?.focus();
   };
+  const [slide, setSlide] = useState(0);
+  const steps = [
+    {
+      title: find,
+      icon: MapPin,
+      href: "#search",
+      hint: t(
+        "Search by location or specialty.|Shaka aho biherereye cyangwa serivisi.|Par lieu ou spécialité.|Tafuta kwa eneo au taaluma.",
+      ),
+      description: t(
+        "Find hospitals across Rwanda, explore surgical services and plan your next visit.|Shaka ibitaro mu Rwanda, serivisi zo kubaga kandi utegure urugendo rwawe.|Trouvez un hôpital au Rwanda, découvrez les services chirurgicaux et préparez votre visite.|Tafuta hospitali nchini Rwanda, huduma za upasuaji na upange ziara yako.",
+      ),
+    },
+    {
+      title: t(
+        "Plan Your Visit|Tegura urugendo rwawe|Préparez votre visite|Panga ziara yako",
+      ),
+      icon: CalendarCheck,
+      href: "#visit",
+      hint: t(
+        "Prepare for your hospital visit.|Itegure kujya ku bitaro.|Préparez votre rendez-vous.|Jiandae kwenda hospitalini.",
+      ),
+      description: t(
+        "Get ready for your hospital visit with practical guidance on what to bring and how to get there.|Menya ibyo witwaza n’uko ugera ku bitaro.|Découvrez quoi apporter et comment vous rendre à l’hôpital.|Jua utakachobeba na jinsi ya kufika hospitalini.",
+      ),
+    },
+    {
+      title: track,
+      icon: ClipboardList,
+      href: "/patient/waiting-status",
+      hint: t(
+        "Check your waiting status.|Reba aho ugeze ku rutonde.|Consultez votre statut.|Angalia hali yako.",
+      ),
+      description: t(
+        "Sign in to your patient portal to check your surgery waiting status.|Injira urebe aho ugeze ku rutonde rwo kubagwa.|Connectez-vous pour consulter votre statut sur la liste d’attente.|Ingia ili kuangalia hali yako kwenye orodha ya kusubiri upasuaji.",
+      ),
+    },
+  ];
+  const current = steps[slide];
   return (
     <div
+      className="landing"
       onKeyDown={(e) => {
         if (e.key === "Escape") show("");
       }}
@@ -369,63 +410,59 @@ function Landing() {
         close={() => show("")}
       />
       <main id="main">
-        <section className="hero" id="home">
+        <section id="home" className="care-banner">
           <img src="/surgical-team.png" alt="" fetchPriority="high" />
-          <div className="wrap">
-            <div className="hero-copy">
-              <div className="eyebrow">
-                <span className="pulse-line">
-                  <Activity size={21} />
-                </span>
+          <div className="care-inner">
+            <div className="care-copy" aria-live="polite">
+              <span className="care-tag">
+                <HeartPulse size={16} />
                 {t(
-                  "Reducing Waiting Time. Saving Lives.|Kugabanya igihe cyo gutegereza. Kurokora ubuzima.|Réduire l’attente. Sauver des vies.|Kupunguza muda wa kusubiri. Kuokoa maisha.",
+                  "Your health, our priority|Ubuzima bwawe ni ingenzi|Votre santé, notre priorité|Afya yako ni kipaumbele",
                 )}
-              </div>
+              </span>
               <h1>
                 {lang === 0 ? (
                   <>
-                    Better Access to
+                    {["Surgical", "Hospital", "Surgery"][slide]}{" "}
+                    <span aria-hidden="true">✚</span>
                     <br />
-                    Surgical Care.
+                    <strong>{["Care", "Visits", "Updates"][slide]}</strong> For
+                    You
                   </>
-                ) : (
+                ) : slide === 0 ? (
                   t(
                     "|Kubona serivisi zo kubaga byoroshye.|Faciliter l’accès à la chirurgie.|Upatikanaji bora wa huduma za upasuaji.",
                   )
+                ) : (
+                  current.title
                 )}
-                <em>
-                  {t(
-                    "A Healthier Rwanda.|U Rwanda rufite ubuzima bwiza.|Un Rwanda en meilleure santé.|Rwanda yenye afya bora.",
-                  )}
-                </em>
               </h1>
-              <p>
-                {t(
-                  "A connected national healthcare platform helping patients, hospitals, and healthcare professionals coordinate surgical services, reduce waiting times, and improve access to timely surgical care across Rwanda.|Urubuga ruhuza abarwayi, ibitaro n’abaganga mu Rwanda kugira ngo bategure serivisi zo kubaga kandi bagabanye igihe cyo gutegereza.|Une plateforme nationale reliant patients, hôpitaux et professionnels de santé pour coordonner les soins chirurgicaux et réduire les délais au Rwanda.|Jukwaa linalounganisha wagonjwa, hospitali na wahudumu wa afya ili kuratibu upasuaji na kupunguza muda wa kusubiri nchini Rwanda.",
-                )}
-              </p>
-              <div className="actions">
-                <a className="btn solid" href="#search">
-                  <MapPin size={19} />
-                  {find}
-                  <ArrowRight size={17} />
-                </a>
-                <a className="btn outline" href="/patient/waiting-status">
-                  <ClipboardList size={19} />
-                  {track}
-                </a>
-              </div>
-              <a className="portal-link" href="#visit">
-                {t(
-                  "Plan your visit|Tegura urugendo rwawe|Préparez votre visite|Panga ziara yako",
-                )}{" "}
-                <ArrowRight size={17} />
+              <p>{current.description}</p>
+              <a className="care-button" href={current.href}>
+                <current.icon size={19} />
+                {current.title}
               </a>
-              {"   "}
-              <a className="portal-link" href="/patient/login">
-                {lang === 0 ? "Access Patient Portal" : patient}
-                <ArrowRight size={17} />
-              </a>
+            </div>
+            <div className="care-pages">
+              {steps.map(({ title }, i) => (
+                <button
+                  key={i}
+                  aria-label={title}
+                  aria-pressed={slide === i}
+                  onClick={() => setSlide(i)}
+                >
+                  {i + 1}
+                </button>
+              ))}
+            </div>
+            <div className="care-links">
+              {steps.map(({ icon: Icon, title, href, hint }) => (
+                <a href={href} key={href}>
+                  <Icon size={32} strokeWidth={1.45} />
+                  <b>{title}</b>
+                  <small>{hint}</small>
+                </a>
+              ))}
             </div>
           </div>
         </section>

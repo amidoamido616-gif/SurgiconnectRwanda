@@ -273,9 +273,13 @@ def demo_login(request):
         from rest_framework.exceptions import NotFound
         raise NotFound()
     role = serializers.ChoiceField(choices=m.Role.values).run_validation(request.data.get("role"))
-    user = m.User.objects.filter(username=f"demo-{role}", role=role, is_active=True).first()
-    if not eligible(user):
+    user = m.User.objects.filter(username=f"demo-{role}", role=role).first()
+    if not user:
         raise AuthenticationFailed("Run the demo seed command before opening a demo account.")
+    if user.state == "suspended":
+        raise AuthenticationFailed("This demo account is suspended. A super administrator can restore it in User management.")
+    if not eligible(user):
+        raise AuthenticationFailed("This demo account is unavailable. Check its account status and facility or licence requirements.")
     token = RefreshToken.for_user(user)
     token["version"] = user.session_version
     flow.audit(user, "demo_login", user)

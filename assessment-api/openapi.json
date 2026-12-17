@@ -1,0 +1,1375 @@
+{
+  "openapi": "3.0.0",
+  "paths": {
+    "/api/v1/auth/register": {
+      "post": {
+        "description": "Access: public",
+        "operationId": "AuthController_register",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Credentials"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Created",
+            "content": {
+              "application/json": {
+                "example": {
+                  "id": 2,
+                  "email": "patient@example.com",
+                  "role": "patient"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid input",
+            "content": {
+              "application/json": {
+                "example": {
+                  "statusCode": 400,
+                  "message": "Invalid input"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Duplicate or conflicting record",
+            "content": {
+              "application/json": {
+                "example": {
+                  "statusCode": 409,
+                  "message": "Duplicate or conflicting record"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too many requests",
+            "content": {
+              "application/json": {
+                "example": {
+                  "statusCode": 429,
+                  "message": "Too many requests"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Register a patient",
+        "tags": [
+          "1 · Accounts"
+        ]
+      }
+    },
+    "/api/v1/auth/login": {
+      "post": {
+        "description": "Access: public",
+        "operationId": "AuthController_login",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Credentials"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "example": {
+                  "accessToken": "<64 hex characters>",
+                  "expiresIn": 3600,
+                  "role": "patient"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid input",
+            "content": {
+              "application/json": {
+                "example": {
+                  "statusCode": 400,
+                  "message": "Invalid input"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Invalid credentials or bearer token",
+            "content": {
+              "application/json": {
+                "example": {
+                  "statusCode": 401,
+                  "message": "Invalid credentials or bearer token"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too many requests",
+            "content": {
+              "application/json": {
+                "example": {
+                  "statusCode": 429,
+                  "message": "Too many requests"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Sign in and copy accessToken into Authorize",
+        "tags": [
+          "1 · Accounts"
+        ]
+      }
+    },
+    "/api/v1/auth/logout": {
+      "post": {
+        "description": "Access: signed",
+        "operationId": "AuthController_logout",
+        "parameters": [],
+        "responses": {
+          "204": {
+            "description": "Deleted, no content"
+          },
+          "400": {
+            "description": "Invalid input",
+            "content": {
+              "application/json": {
+                "example": {
+                  "statusCode": 400,
+                  "message": "Invalid input"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Invalid credentials or bearer token",
+            "content": {
+              "application/json": {
+                "example": {
+                  "statusCode": 401,
+                  "message": "Invalid credentials or bearer token"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too many requests",
+            "content": {
+              "application/json": {
+                "example": {
+                  "statusCode": 429,
+                  "message": "Too many requests"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Revoke the current session",
+        "tags": [
+          "1 · Accounts"
+        ]
+      }
+    },
+    "/api/v1/hospitals": {
+      "get": {
+        "description": "Access: signed",
+        "operationId": "HospitalsController_list",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "example": [
+                  {
+                    "id": 1,
+                    "name": "Kigali Demo Clinic",
+                    "district": "Gasabo"
+                  }
+                ]
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid input",
+            "content": {
+              "application/json": {
+                "example": {
+                  "statusCode": 400,
+                  "message": "Invalid input"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Invalid credentials or bearer token",
+            "content": {
+              "application/json": {
+                "example": {
+                  "statusCode": 401,
+                  "message": "Invalid credentials or bearer token"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too many requests",
+            "content": {
+              "application/json": {
+                "example": {
+                  "statusCode": 429,
+                  "message": "Too many requests"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "List hospitals",
+        "tags": [
+          "2 · Hospitals"
+        ]
+      },
+      "post": {
+        "description": "Access: coordinator",
+        "operationId": "HospitalsController_create",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/HospitalInput"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Created",
+            "content": {
+              "application/json": {
+                "example": {
+                  "id": 1,
+                  "name": "Kigali Demo Clinic",
+                  "district": "Gasabo"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid input",
+            "content": {
+              "application/json": {
+                "example": {
+                  "statusCode": 400,
+                  "message": "Invalid input"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Invalid credentials or bearer token",
+            "content": {
+              "application/json": {
+                "example": {
+                  "statusCode": 401,
+                  "message": "Invalid credentials or bearer token"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Role not permitted",
+            "content": {
+              "application/json": {
+                "example": {
+                  "statusCode": 403,
+                  "message": "Role not permitted"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Duplicate or conflicting record",
+            "content": {
+              "application/json": {
+                "example": {
+                  "statusCode": 409,
+                  "message": "Duplicate or conflicting record"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too many requests",
+            "content": {
+              "application/json": {
+                "example": {
+                  "statusCode": 429,
+                  "message": "Too many requests"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Add a hospital",
+        "tags": [
+          "2 · Hospitals"
+        ]
+      }
+    },
+    "/api/v1/hospitals/{id}": {
+      "get": {
+        "description": "Access: signed",
+        "operationId": "HospitalsController_one",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "number"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "example": {
+                  "id": 1,
+                  "name": "Kigali Demo Clinic",
+                  "district": "Gasabo"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid input",
+            "content": {
+              "application/json": {
+                "example": {
+                  "statusCode": 400,
+                  "message": "Invalid input"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Invalid credentials or bearer token",
+            "content": {
+              "application/json": {
+                "example": {
+                  "statusCode": 401,
+                  "message": "Invalid credentials or bearer token"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Record not found or not visible",
+            "content": {
+              "application/json": {
+                "example": {
+                  "statusCode": 404,
+                  "message": "Record not found or not visible"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too many requests",
+            "content": {
+              "application/json": {
+                "example": {
+                  "statusCode": 429,
+                  "message": "Too many requests"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Find a hospital",
+        "tags": [
+          "2 · Hospitals"
+        ]
+      },
+      "put": {
+        "description": "Access: coordinator",
+        "operationId": "HospitalsController_update",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "number"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/HospitalInput"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "example": {
+                  "id": 1,
+                  "name": "Kigali Demo Clinic",
+                  "district": "Gasabo"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid input",
+            "content": {
+              "application/json": {
+                "example": {
+                  "statusCode": 400,
+                  "message": "Invalid input"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Invalid credentials or bearer token",
+            "content": {
+              "application/json": {
+                "example": {
+                  "statusCode": 401,
+                  "message": "Invalid credentials or bearer token"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Role not permitted",
+            "content": {
+              "application/json": {
+                "example": {
+                  "statusCode": 403,
+                  "message": "Role not permitted"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Record not found or not visible",
+            "content": {
+              "application/json": {
+                "example": {
+                  "statusCode": 404,
+                  "message": "Record not found or not visible"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Duplicate or conflicting record",
+            "content": {
+              "application/json": {
+                "example": {
+                  "statusCode": 409,
+                  "message": "Duplicate or conflicting record"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too many requests",
+            "content": {
+              "application/json": {
+                "example": {
+                  "statusCode": 429,
+                  "message": "Too many requests"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Replace hospital details",
+        "tags": [
+          "2 · Hospitals"
+        ]
+      },
+      "delete": {
+        "description": "Access: coordinator",
+        "operationId": "HospitalsController_remove",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "number"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Deleted, no content"
+          },
+          "400": {
+            "description": "Invalid input",
+            "content": {
+              "application/json": {
+                "example": {
+                  "statusCode": 400,
+                  "message": "Invalid input"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Invalid credentials or bearer token",
+            "content": {
+              "application/json": {
+                "example": {
+                  "statusCode": 401,
+                  "message": "Invalid credentials or bearer token"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Role not permitted",
+            "content": {
+              "application/json": {
+                "example": {
+                  "statusCode": 403,
+                  "message": "Role not permitted"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Record not found or not visible",
+            "content": {
+              "application/json": {
+                "example": {
+                  "statusCode": 404,
+                  "message": "Record not found or not visible"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Duplicate or conflicting record",
+            "content": {
+              "application/json": {
+                "example": {
+                  "statusCode": 409,
+                  "message": "Duplicate or conflicting record"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too many requests",
+            "content": {
+              "application/json": {
+                "example": {
+                  "statusCode": 429,
+                  "message": "Too many requests"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Remove an unreferenced hospital",
+        "tags": [
+          "2 · Hospitals"
+        ]
+      }
+    },
+    "/api/v1/requests": {
+      "get": {
+        "description": "Access: signed",
+        "operationId": "RequestsController_list",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "example": [
+                  {
+                    "id": 1,
+                    "patientId": 2,
+                    "hospitalId": 1,
+                    "service": "General surgery",
+                    "status": "pending",
+                    "createdAt": "2026-01-20T10:00:00.000Z"
+                  }
+                ]
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid input",
+            "content": {
+              "application/json": {
+                "example": {
+                  "statusCode": 400,
+                  "message": "Invalid input"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Invalid credentials or bearer token",
+            "content": {
+              "application/json": {
+                "example": {
+                  "statusCode": 401,
+                  "message": "Invalid credentials or bearer token"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too many requests",
+            "content": {
+              "application/json": {
+                "example": {
+                  "statusCode": 429,
+                  "message": "Too many requests"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "List your requests or the full coordinator queue",
+        "tags": [
+          "3 · Surgical requests"
+        ]
+      },
+      "post": {
+        "description": "Access: patient",
+        "operationId": "RequestsController_create",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RequestInput"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Created",
+            "content": {
+              "application/json": {
+                "example": {
+                  "id": 1,
+                  "patientId": 2,
+                  "hospitalId": 1,
+                  "service": "General surgery",
+                  "status": "pending",
+                  "createdAt": "2026-01-20T10:00:00.000Z"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid input",
+            "content": {
+              "application/json": {
+                "example": {
+                  "statusCode": 400,
+                  "message": "Invalid input"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Invalid credentials or bearer token",
+            "content": {
+              "application/json": {
+                "example": {
+                  "statusCode": 401,
+                  "message": "Invalid credentials or bearer token"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Role not permitted",
+            "content": {
+              "application/json": {
+                "example": {
+                  "statusCode": 403,
+                  "message": "Role not permitted"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Record not found or not visible",
+            "content": {
+              "application/json": {
+                "example": {
+                  "statusCode": 404,
+                  "message": "Record not found or not visible"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Duplicate or conflicting record",
+            "content": {
+              "application/json": {
+                "example": {
+                  "statusCode": 409,
+                  "message": "Duplicate or conflicting record"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too many requests",
+            "content": {
+              "application/json": {
+                "example": {
+                  "statusCode": 429,
+                  "message": "Too many requests"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Submit a surgical request",
+        "tags": [
+          "3 · Surgical requests"
+        ]
+      }
+    },
+    "/api/v1/requests/{id}": {
+      "get": {
+        "description": "Access: signed",
+        "operationId": "RequestsController_one",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "number"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "example": {
+                  "id": 1,
+                  "patientId": 2,
+                  "hospitalId": 1,
+                  "service": "General surgery",
+                  "status": "pending",
+                  "createdAt": "2026-01-20T10:00:00.000Z"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid input",
+            "content": {
+              "application/json": {
+                "example": {
+                  "statusCode": 400,
+                  "message": "Invalid input"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Invalid credentials or bearer token",
+            "content": {
+              "application/json": {
+                "example": {
+                  "statusCode": 401,
+                  "message": "Invalid credentials or bearer token"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Record not found or not visible",
+            "content": {
+              "application/json": {
+                "example": {
+                  "statusCode": 404,
+                  "message": "Record not found or not visible"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too many requests",
+            "content": {
+              "application/json": {
+                "example": {
+                  "statusCode": 429,
+                  "message": "Too many requests"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Read one visible request",
+        "tags": [
+          "3 · Surgical requests"
+        ]
+      },
+      "put": {
+        "description": "Access: patient",
+        "operationId": "RequestsController_replace",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "number"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RequestInput"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "example": {
+                  "id": 1,
+                  "patientId": 2,
+                  "hospitalId": 1,
+                  "service": "General surgery",
+                  "status": "pending",
+                  "createdAt": "2026-01-20T10:00:00.000Z"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid input",
+            "content": {
+              "application/json": {
+                "example": {
+                  "statusCode": 400,
+                  "message": "Invalid input"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Invalid credentials or bearer token",
+            "content": {
+              "application/json": {
+                "example": {
+                  "statusCode": 401,
+                  "message": "Invalid credentials or bearer token"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Role not permitted",
+            "content": {
+              "application/json": {
+                "example": {
+                  "statusCode": 403,
+                  "message": "Role not permitted"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Record not found or not visible",
+            "content": {
+              "application/json": {
+                "example": {
+                  "statusCode": 404,
+                  "message": "Record not found or not visible"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Duplicate or conflicting record",
+            "content": {
+              "application/json": {
+                "example": {
+                  "statusCode": 409,
+                  "message": "Duplicate or conflicting record"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too many requests",
+            "content": {
+              "application/json": {
+                "example": {
+                  "statusCode": 429,
+                  "message": "Too many requests"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Replace your pending request details",
+        "tags": [
+          "3 · Surgical requests"
+        ]
+      },
+      "delete": {
+        "description": "Access: patient",
+        "operationId": "RequestsController_remove",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "number"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Deleted, no content"
+          },
+          "400": {
+            "description": "Invalid input",
+            "content": {
+              "application/json": {
+                "example": {
+                  "statusCode": 400,
+                  "message": "Invalid input"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Invalid credentials or bearer token",
+            "content": {
+              "application/json": {
+                "example": {
+                  "statusCode": 401,
+                  "message": "Invalid credentials or bearer token"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Role not permitted",
+            "content": {
+              "application/json": {
+                "example": {
+                  "statusCode": 403,
+                  "message": "Role not permitted"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Record not found or not visible",
+            "content": {
+              "application/json": {
+                "example": {
+                  "statusCode": 404,
+                  "message": "Record not found or not visible"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Duplicate or conflicting record",
+            "content": {
+              "application/json": {
+                "example": {
+                  "statusCode": 409,
+                  "message": "Duplicate or conflicting record"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too many requests",
+            "content": {
+              "application/json": {
+                "example": {
+                  "statusCode": 429,
+                  "message": "Too many requests"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Withdraw your pending request",
+        "tags": [
+          "3 · Surgical requests"
+        ]
+      }
+    },
+    "/api/v1/requests/{id}/status": {
+      "patch": {
+        "description": "Access: coordinator",
+        "operationId": "RequestsController_review",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "number"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Decision"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "example": {
+                  "id": 1,
+                  "patientId": 2,
+                  "hospitalId": 1,
+                  "service": "General surgery",
+                  "status": "accepted",
+                  "createdAt": "2026-01-20T10:00:00.000Z"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid input",
+            "content": {
+              "application/json": {
+                "example": {
+                  "statusCode": 400,
+                  "message": "Invalid input"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Invalid credentials or bearer token",
+            "content": {
+              "application/json": {
+                "example": {
+                  "statusCode": 401,
+                  "message": "Invalid credentials or bearer token"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Role not permitted",
+            "content": {
+              "application/json": {
+                "example": {
+                  "statusCode": 403,
+                  "message": "Role not permitted"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Record not found or not visible",
+            "content": {
+              "application/json": {
+                "example": {
+                  "statusCode": 404,
+                  "message": "Record not found or not visible"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Duplicate or conflicting record",
+            "content": {
+              "application/json": {
+                "example": {
+                  "statusCode": 409,
+                  "message": "Duplicate or conflicting record"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too many requests",
+            "content": {
+              "application/json": {
+                "example": {
+                  "statusCode": 429,
+                  "message": "Too many requests"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Accept or decline a pending request",
+        "tags": [
+          "3 · Surgical requests"
+        ]
+      }
+    },
+    "/api/v1/health": {
+      "get": {
+        "description": "Access: public",
+        "operationId": "Health_check",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "example": {
+                  "status": "ok"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid input",
+            "content": {
+              "application/json": {
+                "example": {
+                  "statusCode": 400,
+                  "message": "Invalid input"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too many requests",
+            "content": {
+              "application/json": {
+                "example": {
+                  "statusCode": 429,
+                  "message": "Too many requests"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Check API and database connectivity",
+        "tags": [
+          "4 · Operations"
+        ]
+      }
+    }
+  },
+  "info": {
+    "title": "SurgiConnect Rwanda · Referral API",
+    "description": "Training only. Use fictional records. Register a patient or sign in with a provisioned coordinator. Paste only accessToken into Authorize. Sessions last one hour. Coordinator review is administrative, not a clinical decision.",
+    "version": "1.0",
+    "contact": {}
+  },
+  "tags": [],
+  "servers": [],
+  "components": {
+    "securitySchemes": {
+      "bearer": {
+        "scheme": "bearer",
+        "bearerFormat": "Opaque",
+        "type": "http"
+      }
+    },
+    "schemas": {
+      "Credentials": {
+        "type": "object",
+        "properties": {
+          "email": {
+            "type": "string",
+            "example": "patient@example.com",
+            "format": "email",
+            "maxLength": 254
+          },
+          "password": {
+            "type": "string",
+            "format": "password",
+            "minLength": 12,
+            "maxLength": 128,
+            "example": "Example-only-7482!"
+          }
+        },
+        "required": [
+          "email",
+          "password"
+        ]
+      },
+      "HospitalInput": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "example": "Kigali Demo Clinic",
+            "minLength": 2,
+            "maxLength": 100
+          },
+          "district": {
+            "type": "string",
+            "example": "Gasabo",
+            "minLength": 2,
+            "maxLength": 60
+          }
+        },
+        "required": [
+          "name",
+          "district"
+        ]
+      },
+      "RequestInput": {
+        "type": "object",
+        "properties": {
+          "hospitalId": {
+            "type": "integer",
+            "example": 1,
+            "minimum": 1
+          },
+          "service": {
+            "type": "string",
+            "example": "General surgery",
+            "minLength": 2,
+            "maxLength": 100
+          }
+        },
+        "required": [
+          "hospitalId",
+          "service"
+        ]
+      },
+      "Decision": {
+        "type": "object",
+        "properties": {
+          "status": {
+            "type": "string",
+            "enum": [
+              "accepted",
+              "declined"
+            ],
+            "example": "accepted"
+          }
+        },
+        "required": [
+          "status"
+        ]
+      }
+    }
+  }
+}
