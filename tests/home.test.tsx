@@ -10,9 +10,11 @@ it("opens and dismisses navigation and filters fictional hospitals without verif
   window.scrollTo = vi.fn();
   document.body.innerHTML = '<div id="root"></div>';
   vi.stubEnv("VITE_HOME_DIRECTORY", "sample");
-  let root;
+  let root!: import("react-dom/client").Root;
   try {
-    root = (await import("../src/main")).root;
+    await act(async () => {
+      root = (await import("../src/main")).root;
+    });
   } finally {
     vi.unstubAllEnvs();
   }
