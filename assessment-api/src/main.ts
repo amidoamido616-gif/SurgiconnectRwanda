@@ -62,7 +62,13 @@ export async function bootstrap() {
     .setTitle("SurgiConnect Rwanda · Referral API")
     .setVersion("1.0")
     .setDescription(
-      "Training only. Use fictional records. Register a patient or sign in with a provisioned coordinator. Paste only accessToken into Authorize. Sessions last one hour. Coordinator review is administrative, not a clinical decision.",
+      [
+        "Training only. Use fictional records. Sessions last one hour.",
+        "**Sign in** with POST /api/v1/auth/login. Paste only the returned accessToken into **Authorize**. To switch roles, log out in Authorize and enter the other token.",
+        "**Hospitals** &#8212; Sign in as a provisioned coordinator to create, update or delete. Only hospitals without linked requests can be deleted.",
+        "**Surgical requests** &#8212; Register and sign in as a patient. Get a hospitalId from GET /api/v1/hospitals. You can update or delete only your own pending requests. Coordinator review is administrative and locks the request.",
+        "**Try CRUD** &#8212; Execute POST to create, then use the returned id for GET, PUT and DELETE. PUT requires all input fields. A 204 response confirms deletion.",
+      ].join("\n\n"),
     )
     .addBearerAuth({ type: "http", scheme: "bearer", bearerFormat: "Opaque" })
     .build();
@@ -70,6 +76,7 @@ export async function bootstrap() {
   SwaggerModule.setup("docs", app, spec, {
     swaggerOptions: {
       persistAuthorization: false,
+      tryItOutEnabled: true,
       displayRequestDuration: true,
     },
   });

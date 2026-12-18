@@ -72,6 +72,19 @@ test("OpenAPI covers all operations and Swagger UI assets load", async () => {
     await res.text();
   }
   const spec = await (await fetch(url + "/docs-json")).json();
+  const init = await (await fetch(url + "/docs/swagger-ui-init.js")).text();
+  assert.match(init, /"tryItOutEnabled"\s*:\s*true/);
+  for (const resource of ["hospitals", "requests"]) {
+    const path = "/api/v1/" + resource;
+    const collection = spec.paths[path];
+    const item = spec.paths[path + "/{id}"];
+    assert.ok(collection.get.responses[200]);
+    assert.match(collection.post.summary, /^Create /);
+    assert.match(item.get.summary, /^Read /);
+    assert.match(item.put.summary, /^Update /);
+    assert.match(item.delete.summary, /^Delete /);
+    assert.ok(item.delete.responses[204]);
+  }
   let n = 0;
   for (const [path, methods] of Object.entries(spec.paths))
     for (const [method, op] of Object.entries(methods)) {

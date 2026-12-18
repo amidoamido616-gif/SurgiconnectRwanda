@@ -343,7 +343,7 @@
             "bearer": []
           }
         ],
-        "summary": "Add a hospital",
+        "summary": "Create a hospital (coordinator)",
         "tags": [
           "2 · Hospitals"
         ]
@@ -426,7 +426,7 @@
             "bearer": []
           }
         ],
-        "summary": "Find a hospital",
+        "summary": "Read a hospital",
         "tags": [
           "2 · Hospitals"
         ]
@@ -539,7 +539,7 @@
             "bearer": []
           }
         ],
-        "summary": "Replace hospital details",
+        "summary": "Update a hospital (coordinator)",
         "tags": [
           "2 · Hospitals"
         ]
@@ -633,7 +633,7 @@
             "bearer": []
           }
         ],
-        "summary": "Remove an unreferenced hospital",
+        "summary": "Delete an unreferenced hospital (coordinator)",
         "tags": [
           "2 · Hospitals"
         ]
@@ -808,7 +808,7 @@
             "bearer": []
           }
         ],
-        "summary": "Submit a surgical request",
+        "summary": "Create a surgical request (patient)",
         "tags": [
           "3 · Surgical requests"
         ]
@@ -1010,7 +1010,7 @@
             "bearer": []
           }
         ],
-        "summary": "Replace your pending request details",
+        "summary": "Update your pending request (patient)",
         "tags": [
           "3 · Surgical requests"
         ]
@@ -1104,7 +1104,7 @@
             "bearer": []
           }
         ],
-        "summary": "Withdraw your pending request",
+        "summary": "Delete your pending request (patient)",
         "tags": [
           "3 · Surgical requests"
         ]
@@ -1222,7 +1222,7 @@
             "bearer": []
           }
         ],
-        "summary": "Accept or decline a pending request",
+        "summary": "Accept or decline a pending request (coordinator)",
         "tags": [
           "3 · Surgical requests"
         ]
@@ -1276,7 +1276,7 @@
   },
   "info": {
     "title": "SurgiConnect Rwanda · Referral API",
-    "description": "Training only. Use fictional records. Register a patient or sign in with a provisioned coordinator. Paste only accessToken into Authorize. Sessions last one hour. Coordinator review is administrative, not a clinical decision.",
+    "description": "Training only. Use fictional records. Sessions last one hour.\n\n**Sign in** with POST /api/v1/auth/login. Paste only the returned accessToken into **Authorize**. To switch roles, log out in Authorize and enter the other token.\n\n**Hospitals** &#8212; Sign in as a provisioned coordinator to create, update or delete. Only hospitals without linked requests can be deleted.\n\n**Surgical requests** &#8212; Register and sign in as a patient. Get a hospitalId from GET /api/v1/hospitals. You can update or delete only your own pending requests. Coordinator review is administrative and locks the request.\n\n**Try CRUD** &#8212; Execute POST to create, then use the returned id for GET, PUT and DELETE. PUT requires all input fields. A 204 response confirms deletion.",
     "version": "1.0",
     "contact": {}
   },

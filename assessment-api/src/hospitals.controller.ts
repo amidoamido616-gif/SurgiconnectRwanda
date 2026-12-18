@@ -22,14 +22,14 @@ export class HospitalsController {
     return this.db.prepare("SELECT * FROM hospitals ORDER BY name").all();
   }
   @Get(":id")
-  @Endpoint("signed", "Find a hospital", 200, hospital, 404)
+  @Endpoint("signed", "Read a hospital", 200, hospital, 404)
   async one(@Id() id: number) {
     return required(
       await this.db.prepare("SELECT * FROM hospitals WHERE id=?").get(id),
     );
   }
   @Post()
-  @Endpoint("coordinator", "Add a hospital", 201, hospital, 409)
+  @Endpoint("coordinator", "Create a hospital (coordinator)", 201, hospital, 409)
   async create(@Body() input: HospitalInput) {
     return write(() =>
       this.db
@@ -38,7 +38,7 @@ export class HospitalsController {
     );
   }
   @Put(":id")
-  @Endpoint("coordinator", "Replace hospital details", 200, hospital, 404, 409)
+  @Endpoint("coordinator", "Update a hospital (coordinator)", 200, hospital, 404, 409)
   async update(@Id() id: number, @Body() input: HospitalInput) {
     return required(
       await write(() =>
@@ -54,7 +54,7 @@ export class HospitalsController {
   @HttpCode(204)
   @Endpoint(
     "coordinator",
-    "Remove an unreferenced hospital",
+    "Delete an unreferenced hospital (coordinator)",
     204,
     undefined,
     404,

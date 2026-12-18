@@ -54,7 +54,7 @@ export class RequestsController {
     );
   }
   @Post()
-  @Endpoint("patient", "Submit a surgical request", 201, referral, 404, 409)
+  @Endpoint("patient", "Create a surgical request (patient)", 201, referral, 404, 409)
   async create(@Current() actor: Actor, @Body() input: RequestInput) {
     await this.destination(input.hospitalId);
     return write(() =>
@@ -68,7 +68,7 @@ export class RequestsController {
   @Put(":id")
   @Endpoint(
     "patient",
-    "Replace your pending request details",
+    "Update your pending request (patient)",
     200,
     referral,
     404,
@@ -94,7 +94,7 @@ export class RequestsController {
   @Patch(":id/status")
   @Endpoint(
     "coordinator",
-    "Accept or decline a pending request",
+    "Accept or decline a pending request (coordinator)",
     200,
     { ...referral, status: "accepted" },
     404,
@@ -118,7 +118,7 @@ export class RequestsController {
   @HttpCode(204)
   @Endpoint(
     "patient",
-    "Withdraw your pending request",
+    "Delete your pending request (patient)",
     204,
     undefined,
     404,
