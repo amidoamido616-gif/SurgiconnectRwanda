@@ -1,4 +1,6 @@
 import "reflect-metadata";
+import type { NestExpressApplication } from "@nestjs/platform-express";
+import { join } from "node:path";
 import { Controller, Get, Module, ValidationPipe } from "@nestjs/common";
 import { APP_GUARD, NestFactory } from "@nestjs/core";
 import { ApiTags, DocumentBuilder, SwaggerModule } from "@nestjs/swagger";
@@ -40,7 +42,7 @@ class Health {
 })
 class AppModule {}
 export async function bootstrap() {
-  const app = await NestFactory.create(AppModule, {
+  const app = await NestFactory.create<NestExpressApplication>(AppModule, {
     logger: ["error", "warn"],
   });
   app.enableShutdownHooks();
@@ -49,6 +51,7 @@ export async function bootstrap() {
       contentSecurityPolicy: { directives: { upgradeInsecureRequests: null } },
     }),
   );
+  app.useStaticAssets(join(__dirname, "../web"));
   app.setGlobalPrefix("api/v1");
   app.useGlobalPipes(
     new ValidationPipe({
